@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الاشتراكات | أكاديمية السباحة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="theme.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="effects.css">
+    <link rel="stylesheet" href="site.css">
+</head>
+<body class="bg-slate-900 text-white transition-colors duration-500">
+
+    <div id="site-nav"></div>
+
+    <section class="relative overflow-hidden pt-32 pb-12 bg-slate-900">
+        <div class="blob b1"></div><div class="blob b2"></div>
+        <div class="relative max-w-7xl mx-auto px-4 text-center">
+            <h1 class="text-4xl md:text-5xl font-black text-white mb-4">اختر باقة الاشتراك</h1>
+            <p class="text-lg text-slate-400 max-w-2xl mx-auto">نوفر باقات مرنة تناسب جميع الأعمار والمستويات.</p>
+        </div>
+    </section>
+
+    <section class="py-12 bg-slate-900 min-h-[60vh]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div id="plansMsg" class="hidden max-w-2xl mx-auto mb-8 rounded-xl border p-4 text-center font-semibold" role="status"></div>
+            <div id="plansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <p class="md:col-span-3 text-center text-slate-400">جاري تحميل الباقات...</p>
+            </div>
+        </div>
+    </section>
+
+    <div id="site-footer"></div>
+    <script src="layout.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+    <script src="script.js"></script>
+</body>
+</html>

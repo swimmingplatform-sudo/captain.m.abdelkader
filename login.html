@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دخول الطالب | أكاديمية السباحة</title>
+    
+    <!-- سكريبت Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="theme.js"></script>
+    
+    <!-- الخطوط والأيقونات -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    
+    <link rel="stylesheet" href="site.css">
+</head>
+<body class="bg-slate-900 text-white transition-colors duration-500">
+
+    <!-- شريط التنقل -->
+    <div id="site-nav"></div>
+
+    <!-- قسم الدخول -->
+    <section class="min-h-screen pt-32 pb-20 flex items-center justify-center bg-slate-900">
+        <div class="max-w-md w-full mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-black text-white mb-2">مرحباً بعودتك 👋</h1>
+                <p class="text-slate-400">سجل دخولك لمتابعة اشتراكك والحصص.</p>
+            </div>
+
+            <form id="loginForm" class="bg-slate-800 rounded-3xl shadow-2xl p-8 border border-slate-700">
+                <div class="mb-5">
+                    <label class="block text-sm font-semibold text-slate-300 mb-2">رقم الهاتف</label>
+                    <input type="tel" id="loginPhone" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-white text-left transition" placeholder="01xxxxxxxxx" dir="ltr" required>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold text-slate-300 mb-2">كلمة السر</label>
+                    <input type="password" id="loginPassword" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-white transition" placeholder="أدخل كلمة السر" required>
+                </div>
+
+                <button type="submit" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 text-white py-3.5 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">تسجيل الدخول</button>
+
+                <div class="mt-6 text-center">
+                    <p class="text-sm text-slate-400">ليس لديك حساب؟ <a href="register.html" class="text-sky-400 font-bold hover:underline">سجل الآن</a></p>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- الفوتر -->
+    <div id="site-footer"></div>
+
+    <!-- مكتبة Supabase والسكريبت -->
+    <script src="layout.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+    <script src="script.js"></script>
+</body>
+</html>

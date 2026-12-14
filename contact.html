@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تواصل معنا | أكاديمية السباحة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="theme.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="site.css">
+</head>
+<body class="bg-slate-900 text-white transition-colors duration-500">
+
+    <div id="site-nav"></div>
+
+    <section class="pt-32 pb-12 bg-slate-900">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <h1 class="text-4xl md:text-5xl font-black text-white mb-4">تواصل معنا</h1>
+            <p class="text-lg text-slate-400 max-w-2xl mx-auto">نحن هنا للإجابة على استفساراتك. لا تتردد في التواصل معنا في أي وقت.</p>
+        </div>
+    </section>
+
+    <section class="py-12 bg-slate-900 min-h-[60vh]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <div class="space-y-6">
+                    <div class="bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-700 flex items-start gap-4">
+                        <div class="w-12 h-12 bg-sky-900/30 text-sky-400 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <i class="fa-solid fa-location-dot text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white mb-1">العنوان</h3>
+                            <p class="text-slate-400 text-sm">القاهرة، مصر - شارع النيل، بجوار نادي السباحة.</p>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-700 flex items-start gap-4">
+                        <div class="w-12 h-12 bg-sky-900/30 text-sky-400 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <i class="fa-solid fa-phone text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white mb-1">رقم الهاتف</h3>
+                            <p class="text-slate-400 text-sm" dir="ltr">+20 100 000 0000</p>
+                            <p class="text-slate-400 text-sm" dir="ltr">+20 110 000 0000</p>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-700 flex items-start gap-4">
+                        <div class="w-12 h-12 bg-sky-900/30 text-sky-400 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <i class="fa-solid fa-envelope text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white mb-1">البريد الإلكتروني</h3>
+                            <p class="text-slate-400 text-sm">info@swimming-academy.com</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4 pt-2">
+                        <a href="#" class="w-12 h-12 rounded-xl bg-slate-800 text-white flex items-center justify-center hover:bg-sky-600 transition"><i class="fa-brands fa-facebook-f text-xl"></i></a>
+                        <a href="#" class="w-12 h-12 rounded-xl bg-slate-800 text-white flex items-center justify-center hover:bg-sky-600 transition"><i class="fa-brands fa-instagram text-xl"></i></a>
+                        <a href="#" class="w-12 h-12 rounded-xl bg-slate-800 text-white flex items-center justify-center hover:bg-sky-600 transition"><i class="fa-brands fa-whatsapp text-xl"></i></a>
+                        <a href="#" class="w-12 h-12 rounded-xl bg-slate-800 text-white flex items-center justify-center hover:bg-sky-600 transition"><i class="fa-brands fa-telegram text-xl"></i></a>
+                    </div>
+                </div>
+
+                <div class="reveal bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-700">
+                    <h2 class="text-2xl font-bold text-white mb-6">أرسل لنا رسالة</h2>
+                    <form id="contactForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-300 mb-2">الاسم بالكامل</label>
+                            <input type="text" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-white transition" placeholder="اكتب اسمك" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-300 mb-2">البريد الإلكتروني</label>
+                            <input type="email" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-white transition" placeholder="example@email.com" dir="ltr" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-300 mb-2">الموضوع</label>
+                            <input type="text" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-white transition" placeholder="موضوع الرسالة" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-300 mb-2">الرسالة</label>
+                            <textarea rows="4" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sky-500 text-white transition resize-none" placeholder="اكتب رسالتك هنا..." required></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 text-white py-3.5 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-paper-plane"></i> إرسال الرسالة
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="site-footer"></div>
+    <script src="layout.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+    <script src="script.js"></script>
+</body>
+</html>

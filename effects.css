@@ -1,0 +1,27 @@
+/* حركات وتأثيرات — بتتوقف تلقائياً لمن يفضل المستخدم تقليل الحركة */
+.check { stroke-dasharray: 50; stroke-dashoffset: 0; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  padding: 1rem; background: rgba(2,6,23,.78); backdrop-filter: blur(6px); }
+@media (prefers-reduced-motion: no-preference) {
+  .blob { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .35; pointer-events: none;
+    animation: blobfloat 12s ease-in-out infinite; }
+  .blob.b1 { width: 340px; height: 340px; background: #0ea5e9; top: -90px; right: -60px; }
+  .blob.b2 { width: 300px; height: 300px; background: #06b6d4; bottom: -130px; left: -40px; animation-delay: -5s; }
+  @keyframes blobfloat { 50% { transform: translate(30px, 40px) scale(1.12); } }
+
+  .plan-card { animation: rise .7s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 130ms); }
+  .plan-card:hover { transform: translateY(-8px); }
+  .plan-featured { animation: rise .7s cubic-bezier(.2,.8,.2,1) backwards, glow 3s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 130ms), 0s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(32px) scale(.97); } }
+  @keyframes glow { 50% { box-shadow: 0 0 46px rgba(14,165,233,.38); } }
+
+  .modal-backdrop { animation: fadein .25s ease; }
+  .modal-card { animation: pop .38s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes fadein { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(26px) scale(.94); } }
+  .check { animation: draw .6s .15s ease-out backwards; }
+  @keyframes draw { from { stroke-dashoffset: 50; } }
+  .step-in { animation: slidein .35s ease backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+  @keyframes slidein { from { opacity: 0; transform: translateX(16px); } }
+}

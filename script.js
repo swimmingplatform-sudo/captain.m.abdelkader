@@ -1,0 +1,611 @@
+// ==========================================================
+// أكاديمية السباحة — script.js (مشترك لكل الصفحات)
+// يعتمد على Supabase Auth: لا كلمات سر في الجدول ولا localStorage للدخول.
+// ==========================================================
+
+// ---------- 1) الإعدادات ----------
+const SUPABASE_URL = 'https://rtoxvtyixqmgsyjqwiqf.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_LJeF9wcjvYQMMGVIOIJjSQ_2nDjZ5zX'; // مفتاح عام (آمن طالما RLS مفعّل)
+// الدخول برقم الهاتف: بنحوله لإيميل داخلي ثابت لأن Supabase مش بيدعم هاتف+كلمة سر بدون SMS.
+// الإيميل ده مش بيتبعتله أي رسائل (تأكيد الإيميل لازم يكون مقفول من إعدادات Supabase).
+const PHONE_EMAIL_DOMAIN = 'students.swimacademy-app.com';
+
+// رقم واتساب الأكاديمية بالصيغة الدولية بدون + وبدون مسافات (غيّره لرقمكم الحقيقي)
+const WHATSAPP_NUMBER = '201000000000';
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ---------- 2) أدوات مساعدة ----------
+const PHONE_REGEX = /^(010|011|012|015)\d{8}$/;
+
+// يحول الأرقام العربية/الفارسية لإنجليزية ويشيل أي مسافات أو رموز
+function normalizePhone(value) {
+    return String(value || '')
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/\D/g, '');
+}
+const phoneToEmail = phone => `${phone}@${PHONE_EMAIL_DOMAIN}`;
+const countWords = s => String(s || '').trim().split(/\s+/).filter(Boolean).length;
+
+async function getSession() {
+    const { data } = await db.auth.getSession();
+    return data.session;
+}
+
+async function logout() {
+    await db.auth.signOut();
+    window.location.href = 'index.html';
+}
+
+
+// ---------- أدوات الإدخال: أرقام عربي -> إنجليزي، وعين كلمة السر ----------
+function toEnglishDigits(value) {
+    return String(value || '')
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    // السن والهواتف: أي رقم عربي يتحول لإنجليزي فوراً وأي حرف غير رقم يتشال
+    const numericFields = { studentAge: 2, studentPhone: 11, parentPhone: 11, loginPhone: 11 };
+    Object.entries(numericFields).forEach(([id, max]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.setAttribute('inputmode', 'numeric');
+        el.addEventListener('input', () => {
+            el.value = toEnglishDigits(el.value).replace(/\D/g, '').slice(0, max);
+        });
+    });
+
+    // عين إظهار/إخفاء كلمة السر لكل حقول الباسورد
+    document.querySelectorAll('input[type="password"]').forEach(input => {
+        const wrap = document.createElement('div');
+        wrap.className = 'relative';
+        input.parentNode.insertBefore(wrap, input);
+        wrap.appendChild(input);
+        input.classList.add('pl-12');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-label', 'إظهار كلمة السر');
+        btn.className = 'absolute inset-y-0 left-0 px-4 text-slate-400 hover:text-sky-400 transition';
+        btn.innerHTML = '<i class="fa-solid fa-eye"></i>';
+        btn.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.innerHTML = `<i class="fa-solid ${show ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+            btn.setAttribute('aria-label', show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
+        });
+        wrap.appendChild(btn);
+    });
+});
+
+// ---------- 3) زر الدخول / الملف الشخصي في الشريط العلوي ----------
+document.addEventListener('DOMContentLoaded', async () => {
+    const loginBtn = document.getElementById('login-btn');
+    const profileBtn = document.getElementById('profile-btn');
+    if (!loginBtn && !profileBtn) return;
+    const session = await getSession();
+    if (loginBtn) loginBtn.classList.toggle('hidden', !!session);
+    if (profileBtn) profileBtn.classList.toggle('hidden', !session);
+});
+
+// ---------- 4) صفحة التسجيل ----------
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('registerForm');
+    if (!form) return;
+
+    const $ = id => document.getElementById(id);
+    const passwordInput = $('password');
+    const confirmInput = $('confirmPassword');
+
+    // شريط قوة كلمة السر
+    const segs = [1, 2, 3, 4, 5].map(i => $('seg' + i));
+    const strengthText = $('passwordStrengthText');
+    const levels = [
+        null,
+        { n: 1, color: 'bg-red-500',    text: 'ضعيفة جداً', cls: 'text-red-500' },
+        { n: 2, color: 'bg-red-500',    text: 'ضعيفة',      cls: 'text-red-500' },
+        { n: 3, color: 'bg-yellow-500', text: 'متوسطة',     cls: 'text-yellow-500' },
+        { n: 4, color: 'bg-sky-500',    text: 'قوية',       cls: 'text-sky-400' },
+        { n: 5, color: 'bg-green-500',  text: 'قوية جداً',  cls: 'text-green-500' }
+    ];
+    passwordInput.addEventListener('input', () => {
+        const v = passwordInput.value;
+        let score = 0;
+        if (v.length >= 8) score++;
+        if (/[A-Z]/.test(v)) score++;
+        if (/[a-z]/.test(v)) score++;
+        if (/[0-9]/.test(v)) score++;
+        if (/[^A-Za-z0-9]/.test(v)) score++;
+
+        segs.forEach(s => { s.className = 'flex-1 bg-slate-700 rounded-full'; });
+        if (!v) {
+            strengthText.textContent = 'قوة كلمة السر';
+            strengthText.className = 'text-xs mt-1 text-slate-500';
+            return;
+        }
+        const lvl = levels[Math.max(score, 1)];
+        segs.slice(0, lvl.n).forEach(s => { s.className = `flex-1 ${lvl.color} rounded-full`; });
+        strengthText.textContent = lvl.text;
+        strengthText.className = `text-xs mt-1 font-bold ${lvl.cls}`;
+    });
+
+    // ---- عرض الأخطاء تحت كل حقل ----
+    const fieldIds = ['studentName','studentPhone','studentAge','studentGender','parentName','parentPhone','password','confirmPassword'];
+    const errTarget = el => (el.parentElement && el.parentElement.classList.contains('relative')) ? el.parentElement : el;
+
+    function clearFieldError(el) {
+        const t = errTarget(el);
+        const next = t.nextElementSibling;
+        if (next && next.classList.contains('field-error')) next.remove();
+        el.classList.remove('border-red-500');
+        el.classList.add('border-slate-600');
+    }
+    function showFieldError(el, msg) {
+        clearFieldError(el);
+        el.classList.remove('border-slate-600');
+        el.classList.add('border-red-500');
+        const p = document.createElement('p');
+        p.className = 'field-error text-sm text-red-400 mt-1.5';
+        p.textContent = msg;
+        errTarget(el).insertAdjacentElement('afterend', p);
+    }
+    fieldIds.forEach(id => {
+        const el = $(id);
+        el.addEventListener('input', () => clearFieldError(el));
+        el.addEventListener('change', () => clearFieldError(el));
+    });
+
+    // صندوق خطأ عام فوق زر الإرسال (للأخطاء القادمة من السيرفر)
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const banner = document.createElement('div');
+    banner.className = 'hidden mb-4 rounded-xl border border-red-800 bg-red-900/20 p-4 text-sm';
+    submitBtn.insertAdjacentElement('beforebegin', banner);
+    function showBanner(msg, tech) {
+        banner.innerHTML = '';
+        const p = document.createElement('p');
+        p.className = 'text-red-300 font-semibold';
+        p.textContent = msg;
+        banner.appendChild(p);
+        if (tech) {
+            const t = document.createElement('p');
+            t.className = 'text-xs text-slate-500 mt-2';
+            t.setAttribute('dir', 'ltr');
+            t.textContent = 'Technical details: ' + tech;
+            banner.appendChild(t);
+        }
+        banner.classList.remove('hidden');
+        banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // ترجمة أخطاء Supabase لرسالة مفهومة + الحقل المسبب (لو معروف)
+    function explainSignupError(error) {
+        const m = (error.message || '').toLowerCase();
+        const code = (error.code || '').toLowerCase();
+        if (code === 'user_already_exists' || m.includes('already registered') || m.includes('already been registered'))
+            return { field: 'studentPhone', msg: 'رقم الطالب ده مسجل بالفعل. جرّب تسجيل الدخول.' };
+        if (m.includes('database error'))
+            return { msg: 'قاعدة البيانات رفضت البيانات. تأكد إن: اسم الطالب واسم ولي الأمر ثلاثيين ومختلفين، ورقم الطالب غير رقم ولي الأمر، والسن بين 4 و60. ولو كل ده صح، يبقى ملف schema.sql لسه ما اتشغلش كاملاً في Supabase.' };
+        if (code === 'signup_disabled' || m.includes('signups not allowed') || m.includes('signup is disabled'))
+            return { msg: 'التسجيل الجديد متوقف من إعدادات Supabase. فعّل Allow new users to sign up من Authentication > Sign In / Providers.' };
+        if (code === 'email_provider_disabled' || m.includes('email logins are disabled') || m.includes('provider is disabled'))
+            return { msg: 'تسجيل الدخول بالإيميل مقفول في Supabase. فعّل Email من Authentication > Sign In / Providers.' };
+        if (code === 'weak_password' || m.includes('password'))
+            return { field: 'password', msg: 'كلمة السر مرفوضة: ' + (error.message || 'ضعيفة') };
+        if (code.includes('rate_limit') || error.status === 429 || m.includes('rate limit'))
+            return { msg: 'محاولات كتير في وقت قصير. استنى دقيقة وجرّب تاني.' };
+        if (m.includes('failed to fetch') || m.includes('network'))
+            return { msg: 'مفيش اتصال بالإنترنت أو بالسيرفر. تأكد من الاتصال وجرّب تاني.' };
+        if (m.includes('invalid') && m.includes('email'))
+            return { msg: 'تعذر تكوين الحساب من رقم الهاتف (إعداد داخلي في الموقع).' };
+        return { msg: 'حصل خطأ غير متوقع أثناء إنشاء الحساب.' };
+    }
+
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        banner.classList.add('hidden');
+        fieldIds.forEach(id => clearFieldError($(id)));
+
+        const name = $('studentName').value.trim();
+        const phone = normalizePhone($('studentPhone').value);
+        const parentName = $('parentName').value.trim();
+        const parentPhone = normalizePhone($('parentPhone').value);
+        const age = parseInt($('studentAge').value, 10);
+        const gender = $('studentGender').value;
+        const password = passwordInput.value;
+        const norm = t => t.replace(/\s+/g, ' ').trim().toLowerCase();
+
+        // نجمع كل الأخطاء مرة واحدة عشان تشوفها كلها
+        const errors = [];
+        const add = (id, msg) => errors.push([id, msg]);
+
+        if (countWords(name) < 3) add('studentName', 'اكتب اسم الطالب ثلاثي على الأقل (3 كلمات).');
+        if (!phone) add('studentPhone', 'اكتب رقم هاتف الطالب.');
+        else if (!PHONE_REGEX.test(phone)) add('studentPhone', 'الرقم لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.');
+        if (!(age >= 4 && age <= 60)) add('studentAge', 'السن لازم يكون بين 4 و 60 سنة.');
+        if (!gender) add('studentGender', 'اختر النوع.');
+
+        if (countWords(parentName) < 3) add('parentName', 'اكتب اسم ولي الأمر ثلاثي على الأقل (3 كلمات).');
+        else if (norm(name) === norm(parentName)) add('parentName', 'اسم ولي الأمر مطابق تماماً لاسم الطالب. اكتب اسم ولي الأمر الصحيح (مثلاً الاسم الثاني والثالث للطالب + اسم جده).');
+        if (!parentPhone) add('parentPhone', 'اكتب رقم هاتف ولي الأمر.');
+        else if (!PHONE_REGEX.test(parentPhone)) add('parentPhone', 'الرقم لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.');
+        else if (phone && phone === parentPhone) add('parentPhone', 'رقم ولي الأمر هو نفس رقم الطالب. لازم يكون رقم مختلف.');
+
+        if (password.length < 8) add('password', 'كلمة السر لازم تكون 8 حروف على الأقل.');
+        if (!confirmInput.value) add('confirmPassword', 'أعد كتابة كلمة السر.');
+        else if (password !== confirmInput.value) add('confirmPassword', 'كلمتا السر غير متطابقتين.');
+
+        if (errors.length) {
+            errors.forEach(([id, msg]) => showFieldError($(id), msg));
+            const first = $(errors[0][0]);
+            first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            first.focus({ preventScroll: true });
+            return;
+        }
+
+        submitBtn.disabled = true;
+        const { data, error } = await db.auth.signUp({
+            email: phoneToEmail(phone),
+            password,
+            options: {
+                data: { name, phone, parent_name: parentName, parent_phone: parentPhone, age, gender }
+            }
+        });
+        submitBtn.disabled = false;
+
+        if (error) {
+            console.error('signUp error:', error);
+            const { field, msg } = explainSignupError(error);
+            if (field) showFieldError($(field), msg);
+            showBanner(msg, [error.status, error.code, error.message].filter(Boolean).join(' | '));
+            return;
+        }
+        if (!data.session) {
+            // يحصل لو تأكيد الإيميل لسه مفعّل في Supabase
+            showBanner('تم إنشاء الحساب لكن تأكيد الإيميل مفعّل في Supabase، اقفله من Authentication > Sign In / Providers > Email ثم سجل دخولك.');
+            return;
+        }
+        window.location.href = 'profile.html';
+    });
+});
+
+// ---------- 5) صفحة الدخول ----------
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('loginForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const btn = form.querySelector('button[type="submit"]');
+        const phone = normalizePhone(document.getElementById('loginPhone').value);
+        const password = document.getElementById('loginPassword').value;
+
+        if (!PHONE_REGEX.test(phone)) return alert('رقم الهاتف غير صحيح');
+
+        btn.disabled = true;
+        const { error } = await db.auth.signInWithPassword({ email: phoneToEmail(phone), password });
+        btn.disabled = false;
+
+        if (error) {
+            alert(error.status === 429
+                ? 'محاولات كتير. استنى شوية وجرب تاني.'
+                : 'رقم الهاتف أو كلمة السر غير صحيحة');
+            return;
+        }
+        window.location.href = 'profile.html';
+    });
+});
+
+// ---------- 6) صفحة الملف الشخصي ----------
+document.addEventListener('DOMContentLoaded', async () => {
+    if (!document.getElementById('profileName')) return;
+
+    const session = await getSession();
+    if (!session) { window.location.href = 'login.html'; return; }
+
+    // RLS بيرجع صف الطالب نفسه فقط، حتى لو حد غيّر أي حاجة في المتصفح
+    const { data: student, error } = await db.from('students')
+        .select('name, phone, age, gender, membership_number')
+        .eq('id', session.user.id)
+        .maybeSingle();
+
+    if (error || !student) {
+        showProfileError(error, !error);
+        return;
+    }
+    document.getElementById('profileName').textContent = student.name;
+    document.getElementById('profilePhone').textContent = student.phone;
+    document.getElementById('profileAge').textContent = student.age + ' سنة';
+    document.getElementById('profileGender').textContent = student.gender === 'male' ? 'ذكر' : 'أنثى';
+    const mem = document.getElementById('profileMembership');
+    if (mem) mem.textContent = '#' + student.membership_number;
+    loadSubscriptionBox(session.user.id);
+});
+
+// يشرح سبب فشل تحميل الملف الشخصي بدل ما يخرج المستخدم فجأة
+function showProfileError(error, noRow) {
+    const code = (error && error.code) || '';
+    const m = ((error && error.message) || '').toLowerCase();
+    let msg;
+    if (noRow) {
+        msg = 'الحساب المسجّل دخوله هنا مش حساب طالب (غالباً حساب موظف دخلت بيه من بوابة الإدارة). سجّل خروج وادخل برقم هاتف الطالب.';
+    } else if (code === '42703' || code === 'PGRST204' || m.includes('column')) {
+        msg = 'جدول students في Supabase شكله قديم (أعمدته مختلفة). شغّل ملف schema.sql كاملاً.';
+    } else if (code === '42P01' || code === 'PGRST205' || m.includes('does not exist') || m.includes('schema cache')) {
+        msg = 'جدول students مش موجود في Supabase. شغّل ملف schema.sql كاملاً.';
+    } else if (code === '42501' || m.includes('permission denied')) {
+        msg = 'مفيش صلاحية قراءة على جدول students. شغّل ملف schema.sql كاملاً عشان يضيف سياسة القراءة.';
+    } else if (m.includes('jwt') || (error && error.status === 401)) {
+        msg = 'جلسة الدخول غير صالحة. سجّل خروج وادخل تاني.';
+    } else if (m.includes('failed to fetch')) {
+        msg = 'مفيش اتصال بالسيرفر. تأكد من الإنترنت وحدّث الصفحة.';
+    } else {
+        msg = 'تعذر تحميل بياناتك.';
+    }
+    const tech = error ? [error.status, error.code, error.message].filter(Boolean).join(' | ') : 'no row returned (0 rows)';
+    console.error('profile load error:', error || 'no row');
+
+    const card = document.createElement('div');
+    card.className = 'md:col-span-2 rounded-3xl border border-red-800 bg-red-900/20 p-6 text-center';
+    card.innerHTML = '<p class="text-red-300 font-bold mb-2"></p>' +
+        '<p class="text-xs text-slate-500 mb-4" dir="ltr"></p>' +
+        '<div class="flex gap-3 justify-center flex-wrap">' +
+        '<button type="button" class="px-5 py-2.5 rounded-full border border-red-500 text-red-400 font-bold hover:bg-red-900/30" id="errLogout">تسجيل خروج</button>' +
+        '<button type="button" class="px-5 py-2.5 rounded-full border border-sky-500 text-sky-400 font-bold hover:bg-sky-900/50" id="errRetry">إعادة المحاولة</button></div>';
+    card.children[0].textContent = msg;
+    card.children[1].textContent = 'Technical details: ' + tech;
+    const grid = document.getElementById('profileName').closest('.grid');
+    grid.innerHTML = '';
+    grid.appendChild(card);
+    document.getElementById('errLogout').onclick = logout;
+    document.getElementById('errRetry').onclick = () => location.reload();
+}
+
+
+// ---------- 7) صفحة الاشتراكات: الكروت من قاعدة البيانات + طلب اشتراك ----------
+const PLAN_ICONS = ['fa-calendar-day', 'fa-calendar-week', 'fa-calendar', 'fa-star'];
+
+function planUnit(days) {
+    if (days === 30) return 'ج.م / شهر';
+    if (days === 90) return 'ج.م / 3 شهور';
+    if (days === 365) return 'ج.م / سنة';
+    return `ج.م / ${days} يوم`;
+}
+function mk(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+}
+function showPlansMsg(text, ok) {
+    const box = document.getElementById('plansMsg');
+    box.textContent = text;
+    box.className = 'max-w-2xl mx-auto mb-8 rounded-xl border p-4 text-center font-semibold ' +
+        (ok ? 'border-green-700 bg-green-900/20 text-green-300' : 'border-red-800 bg-red-900/20 text-red-300');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+const STATUS_MSG = {
+    invalid_code: 'الكود غير صحيح أو مستخدم من قبل أو منتهي.',
+    too_many_attempts: 'محاولات خاطئة كتير. استنى 15 دقيقة وجرّب تاني.',
+    already_active: 'عندك اشتراك نشط بالفعل. تقدر تفعّل الكود الجديد بعد انتهائه (الكود لن يُحرق).'
+};
+
+async function openPlanModal(type) {
+    const session = await getSession();
+    const wrap = mk('div', 'modal-backdrop');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    const card = mk('div', 'modal-card relative w-full max-w-md rounded-3xl border border-slate-700 bg-slate-800 p-7 shadow-2xl');
+    wrap.appendChild(card);
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    document.addEventListener('keydown', onKey);
+    wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+    document.body.appendChild(wrap);
+
+    const closeBtn = mk('button', 'absolute top-4 left-4 text-slate-400 hover:text-white text-xl leading-none', '✕');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'إغلاق');
+    closeBtn.onclick = close;
+    const show = (...nodes) => card.replaceChildren(closeBtn, ...nodes);
+    const title = t => mk('h3', 'text-2xl font-black text-white mb-1', t);
+
+    if (!session) {
+        const row = mk('div', 'flex gap-3 mt-6');
+        [['register.html', 'إنشاء حساب', 'bg-sky-500 text-white'], ['login.html', 'تسجيل الدخول', 'border border-sky-500 text-sky-400']].forEach(([h, t, c]) => {
+            const a = mk('a', `flex-1 text-center font-bold py-3 rounded-xl ${c}`, t); a.href = h; row.appendChild(a);
+        });
+        show(title('سجّل الأول'), mk('p', 'text-slate-400 mt-2', 'لازم يكون عندك حساب عشان نربط الاشتراك بيك.'), row);
+        return;
+    }
+
+    const { data: me } = await db.from('students').select('name, membership_number').eq('id', session.user.id).maybeSingle();
+    const summary = `${Number(type.price).toLocaleString('en-US')} ج.م • ${type.sessions} حصة • ${planUnit(type.duration_days).replace('ج.م / ', '')}`;
+
+    function viewInfo() {
+        const list = mk('ol', 'space-y-3 my-6');
+        ['تواصل معانا على واتساب وادفع قيمة الباقة', 'هنبعتلك كود تفعيل خاص بيك', 'اكتب الكود هنا والاشتراك يشتغل فوراً'].forEach((t, i) => {
+            const li = mk('li', 'step-in flex items-center gap-3 text-slate-200');
+            li.style.setProperty('--i', i);
+            li.appendChild(mk('span', 'w-8 h-8 shrink-0 rounded-full bg-sky-500/20 text-sky-300 font-bold flex items-center justify-center', String(i + 1)));
+            li.appendChild(mk('span', '', t));
+            list.appendChild(li);
+        });
+        const text = `السلام عليكم، عايز أشترك في باقة ${type.name} (${Number(type.price).toLocaleString('en-US')} ج.م).` +
+            (me ? `\nالاسم: ${me.name}\nرقم العضوية: ${me.membership_number}` : '');
+        const wa = mk('a', 'flex items-center justify-center gap-2 w-full py-3 rounded-xl font-bold text-white bg-green-600 hover:bg-green-500 transition', 'تواصل على واتساب');
+        wa.insertAdjacentElement('afterbegin', mk('i', 'fa-brands fa-whatsapp text-xl'));
+        wa.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+        wa.target = '_blank'; wa.rel = 'noopener';
+        const have = mk('button', 'w-full mt-3 py-3 rounded-xl font-bold text-sky-300 border border-sky-500/50 hover:bg-sky-900/40 transition', 'عندي كود تفعيل');
+        have.type = 'button'; have.onclick = viewCode;
+        show(title('اشتراك ' + type.name), mk('p', 'text-slate-400 text-sm', summary), list, wa, have);
+    }
+
+    function viewCode() {
+        const input = mk('input', 'w-full text-center tracking-widest text-xl font-bold bg-slate-900 border border-slate-600 rounded-xl px-4 py-4 text-white focus:outline-none focus:ring-2 focus:ring-sky-500');
+        input.setAttribute('dir', 'ltr'); input.placeholder = 'SW-XXXXX-XXXXX'; input.autocomplete = 'off'; input.spellcheck = false;
+        input.addEventListener('input', () => {
+            const v = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+            input.value = [v.slice(0, 2), v.slice(2, 7), v.slice(7)].filter(Boolean).join('-');
+        });
+        const msg = mk('p', 'hidden mt-3 text-sm text-center text-red-400');
+        const go = mk('button', 'w-full mt-4 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:shadow-lg transition disabled:opacity-60', 'تفعيل الاشتراك');
+        go.type = 'button';
+        const back = mk('button', 'w-full mt-2 py-2 text-sm text-slate-400 hover:text-white', 'رجوع');
+        back.type = 'button'; back.onclick = viewInfo;
+
+        go.onclick = async () => {
+            if (input.value.replace(/-/g, '').length < 12) { msg.textContent = 'اكتب الكود كامل (12 حرف ورقم).'; msg.classList.remove('hidden'); return; }
+            go.disabled = true; msg.classList.add('hidden');
+            const { data, error } = await db.rpc('redeem_subscription_code', { p_code: input.value });
+            go.disabled = false;
+            if (error || !['ok', 'queued'].includes(data)) {
+                if (error) console.error(error);
+                msg.textContent = error ? 'تعذر التفعيل الآن. جرّب تاني.' : (STATUS_MSG[data] || 'حصل خطأ غير متوقع.');
+                msg.classList.remove('hidden');
+                return;
+            }
+            viewDone(data === 'queued');
+        };
+        show(title('أدخل كود التفعيل'), mk('p', 'text-slate-400 text-sm mb-5', 'الكود اللي وصلك من الإدارة بعد الدفع. بيشتغل مرة واحدة.'), input, msg, go, back);
+        input.focus();
+    }
+
+    function viewDone(queued) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'w-20 h-20 mx-auto text-green-400');
+        svg.innerHTML = '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".35"/><path class="check" d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+        show(svg, mk('h3', 'text-2xl font-black text-white text-center mt-4', (queued ? 'تم تسجيل تجديدك' : 'تم تفعيل اشتراكك')), mk('p', 'text-slate-400 text-center mt-2', (queued ? 'هيبدأ تلقائياً بعد انتهاء اشتراكك الحالي. ' : '') + 'جاري تحويلك لملفك الشخصي...'));
+        setTimeout(() => { window.location.href = 'profile.html'; }, 2200);
+    }
+
+    viewInfo();
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const grid = document.getElementById('plansGrid');
+    if (!grid) return;
+
+    const { data: types, error } = await db.from('subscription_types')
+        .select('*').eq('is_active', true).order('sort_order');
+
+    grid.innerHTML = '';
+    if (error) {
+        console.error(error);
+        grid.appendChild(mk('p', 'md:col-span-3 text-center text-red-400', 'تعذر تحميل الباقات. حدّث الصفحة وجرّب تاني.'));
+        return;
+    }
+    if (!types.length) {
+        grid.appendChild(mk('p', 'md:col-span-3 text-center text-slate-400', 'لا توجد باقات متاحة حالياً.'));
+        return;
+    }
+
+    types.forEach((t, i) => {
+        const featured = t.is_featured;
+        const card = mk('div', 'bg-slate-800 rounded-3xl p-8 relative transition-all duration-300 ' +
+            (featured ? 'border-2 border-sky-500 shadow-2xl md:-translate-y-4'
+                      : 'border border-slate-700 shadow-sm hover:shadow-2xl'));
+
+        card.classList.add('plan-card');
+        if (featured) card.classList.add('plan-featured');
+        card.style.setProperty('--i', i);
+        if (featured) {
+            card.appendChild(mk('div', 'absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-gradient-to-r from-sky-500 to-blue-600 text-white px-4 py-1 rounded-full text-sm font-bold shadow-lg', 'الأكثر طلباً'));
+        }
+        const icon = mk('div', 'w-14 h-14 bg-sky-900/40 text-sky-400 rounded-2xl flex items-center justify-center mb-6' + (featured ? ' mt-2' : ''));
+        icon.appendChild(mk('i', 'fa-solid text-2xl ' + PLAN_ICONS[i % PLAN_ICONS.length]));
+        card.appendChild(icon);
+
+        card.appendChild(mk('h3', 'text-2xl font-bold text-white mb-2', t.name));
+        card.appendChild(mk('p', 'text-slate-400 text-sm mb-6', t.description || ''));
+
+        const price = mk('div', 'mb-6');
+        price.appendChild(mk('span', 'text-4xl font-black text-white', Number(t.price).toLocaleString('en-US')));
+        price.appendChild(mk('span', 'text-slate-400 font-semibold mr-1', ' ' + planUnit(t.duration_days)));
+        card.appendChild(price);
+
+        const ul = mk('ul', 'space-y-3 mb-8 text-slate-300');
+        const items = [`${t.sessions} حصة تدريبية`, ...(Array.isArray(t.features) ? t.features : [])];
+        items.forEach(f => {
+            const li = mk('li', 'flex items-center gap-3');
+            li.appendChild(mk('i', 'fa-solid fa-check-circle text-sky-500'));
+            li.appendChild(mk('span', '', f));
+            ul.appendChild(li);
+        });
+        card.appendChild(ul);
+
+        const btn = mk('button', 'block w-full text-center font-bold py-3 rounded-xl transition-all ' +
+            (featured ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg hover:shadow-xl hover:-translate-y-0.5'
+                      : 'bg-slate-700 text-white hover:bg-slate-600'), 'اشترك الآن');
+        btn.type = 'button';
+        btn.addEventListener('click', () => openPlanModal(t));
+        card.appendChild(btn);
+
+        grid.appendChild(card);
+    });
+});
+
+// ---------- 8) حالة الاشتراك في الملف الشخصي ----------
+const SUB_STATUS = {
+    new:              { text: 'طلب جديد، في انتظار مراجعة الإدارة', cls: 'border-sky-800 bg-sky-900/20 text-sky-300' },
+    review:           { text: 'قيد المراجعة',                       cls: 'border-sky-800 bg-sky-900/20 text-sky-300' },
+    awaiting_payment: { text: 'في انتظار تأكيد الدفع',              cls: 'border-yellow-700 bg-yellow-900/20 text-yellow-300' },
+    active:           { text: 'اشتراك نشط',                         cls: 'border-green-700 bg-green-900/20 text-green-300' },
+    expired:          { text: 'منتهي',                              cls: 'border-red-800 bg-red-900/20 text-red-300' },
+    suspended:        { text: 'موقوف',                              cls: 'border-red-800 bg-red-900/20 text-red-300' },
+    cancelled:        { text: 'ملغي',                               cls: 'border-red-800 bg-red-900/20 text-red-300' },
+    deleted:          { text: 'تم حذف اشتراكك',                     cls: 'border-red-800 bg-red-900/20 text-red-300' }
+};
+
+async function loadSubscriptionBox(studentId) {
+    const box = document.getElementById('subscriptionBox');
+    if (!box) return;
+
+    const { data, error } = await db.from('subscriptions')
+        .select('status, start_date, end_date, total_sessions, used_sessions, subscription_types(name)')
+        .eq('student_id', studentId)
+        .order('created_at', { ascending: false });
+
+    if (error) { console.error('subscription load error:', error); return; }
+    if (!data || !data.length) return;           // يفضل الشكل الافتراضي "لا يوجد اشتراك"
+
+    const today = new Date().toLocaleDateString('en-CA');          // YYYY-MM-DD
+    const fmt = d => d ? new Date(d).toLocaleDateString('en-GB') : '-';
+    const live = data.filter(s => s.status === 'active' && s.end_date >= today)
+                     .sort((a, b) => a.start_date.localeCompare(b.start_date));
+    const sub = live[0] || data[0];
+    const upcoming = live.slice(1);
+    // اشتراك حالته active لكن تاريخه خلص = منتهي
+    const effStatus = (sub.status === 'active' && sub.end_date < today) ? 'expired' : sub.status;
+
+    const st = SUB_STATUS[effStatus] || { text: effStatus, cls: 'border-slate-700 text-slate-300' };
+    const typeName = s => (s.subscription_types && s.subscription_types.name) || '';
+    const row = (label, value) => {
+        const r = mk('div', 'flex justify-between items-center gap-3');
+        r.appendChild(mk('span', 'text-slate-400', label));
+        r.appendChild(mk('span', 'font-semibold text-white text-left', value));
+        return r;
+    };
+
+    box.innerHTML = '';
+    const head = mk('div', `p-4 rounded-xl text-center border ${st.cls}`);
+    head.appendChild(mk('p', 'font-bold', st.text));
+    if (typeName(sub)) head.appendChild(mk('p', 'text-sm opacity-80 mt-1', 'باقة ' + typeName(sub)));
+    box.appendChild(head);
+
+    box.appendChild(row('الحصص المتبقية:', `${sub.total_sessions - sub.used_sessions} من ${sub.total_sessions}`));
+    if (effStatus === 'active') {
+        box.appendChild(row('بداية الاشتراك:', fmt(sub.start_date)));
+        box.appendChild(row('نهاية الاشتراك:', fmt(sub.end_date)));
+    }
+    upcoming.forEach(u => box.appendChild(row('التجديد القادم:', `${typeName(u)} يبدأ ${fmt(u.start_date)}`)));
+
+    const a = mk('a', 'block text-center font-bold text-sky-400 border border-sky-500/50 rounded-xl py-2.5 hover:bg-sky-900/40 transition',
+        live.length ? 'تجديد أو إضافة باقة' : 'اشترك من جديد');
+    a.href = 'subscriptions.html';
+    box.appendChild(a);
+}
