@@ -163,19 +163,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const banner = document.createElement('div');
     banner.className = 'hidden mb-4 rounded-xl border border-red-800 bg-red-900/20 p-4 text-sm';
     submitBtn.insertAdjacentElement('beforebegin', banner);
-    function showBanner(msg, tech) {
+    function showBanner(msg) {
         banner.innerHTML = '';
         const p = document.createElement('p');
         p.className = 'text-red-300 font-semibold';
         p.textContent = msg;
         banner.appendChild(p);
-        if (tech) {
-            const t = document.createElement('p');
-            t.className = 'text-xs text-slate-500 mt-2';
-            t.setAttribute('dir', 'ltr');
-            t.textContent = 'Technical details: ' + tech;
-            banner.appendChild(t);
-        }
         banner.classList.remove('hidden');
         banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -185,22 +178,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const m = (error.message || '').toLowerCase();
         const code = (error.code || '').toLowerCase();
         if (code === 'user_already_exists' || m.includes('already registered') || m.includes('already been registered'))
-            return { field: 'studentPhone', msg: 'رقم الطالب ده مسجل بالفعل. جرّب تسجيل الدخول.' };
+            return { field: 'studentPhone', msg: 'رقم الطالب ده مسجل بالفعل. جرب تسجيل الدخول.' };
         if (m.includes('database error'))
-            return { msg: 'قاعدة البيانات رفضت البيانات. تأكد إن: اسم الطالب واسم ولي الأمر ثلاثيين ومختلفين، ورقم الطالب غير رقم ولي الأمر، والسن بين 4 و60. ولو كل ده صح، يبقى ملف schema.sql لسه ما اتشغلش كاملاً في Supabase.' };
+            return { msg: 'تعذر إنشاء الحساب. تأكد إن اسم الطالب واسم ولي الأمر ثلاثيين ومختلفين، ورقم الطالب غير رقم ولي الأمر، والسن بين 4 و60. ولو المشكلة مستمرة تواصل مع الأكاديمية.' };
         if (code === 'signup_disabled' || m.includes('signups not allowed') || m.includes('signup is disabled'))
-            return { msg: 'التسجيل الجديد متوقف من إعدادات Supabase. فعّل Allow new users to sign up من Authentication > Sign In / Providers.' };
+            return { msg: 'التسجيل غير متاح حالياً. حاول مرة تانية بعد شوية أو تواصل مع الأكاديمية.' };
         if (code === 'email_provider_disabled' || m.includes('email logins are disabled') || m.includes('provider is disabled'))
-            return { msg: 'تسجيل الدخول بالإيميل مقفول في Supabase. فعّل Email من Authentication > Sign In / Providers.' };
+            return { msg: 'التسجيل غير متاح حالياً. حاول مرة تانية بعد شوية أو تواصل مع الأكاديمية.' };
         if (code === 'weak_password' || m.includes('password'))
-            return { field: 'password', msg: 'كلمة السر مرفوضة: ' + (error.message || 'ضعيفة') };
+            return { field: 'password', msg: 'كلمة السر ضعيفة. اختار كلمة سر أقوى.' };
         if (code.includes('rate_limit') || error.status === 429 || m.includes('rate limit'))
             return { msg: 'محاولات كتير في وقت قصير. استنى دقيقة وجرّب تاني.' };
         if (m.includes('failed to fetch') || m.includes('network'))
             return { msg: 'مفيش اتصال بالإنترنت أو بالسيرفر. تأكد من الاتصال وجرّب تاني.' };
         if (m.includes('invalid') && m.includes('email'))
             return { msg: 'تعذر تكوين الحساب من رقم الهاتف (إعداد داخلي في الموقع).' };
-        return { msg: 'حصل خطأ غير متوقع أثناء إنشاء الحساب.' };
+        return { msg: 'حصل خطأ غير متوقع أثناء إنشاء الحساب. حاول مرة تانية.' };
     }
 
     form.addEventListener('submit', async e => {
@@ -259,12 +252,13 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('signUp error:', error);
             const { field, msg } = explainSignupError(error);
             if (field) showFieldError($(field), msg);
-            showBanner(msg, [error.status, error.code, error.message].filter(Boolean).join(' | '));
+            showBanner(msg);
             return;
         }
         if (!data.session) {
             // يحصل لو تأكيد الإيميل لسه مفعّل في Supabase
-            showBanner('تم إنشاء الحساب لكن تأكيد الإيميل مفعّل في Supabase، اقفله من Authentication > Sign In / Providers > Email ثم سجل دخولك.');
+            console.warn('signUp returned no session (email confirmation may be enabled)');
+            showBanner('تم إنشاء حسابك. جرب تسجيل الدخول الآن.');
             return;
         }
         window.location.href = 'profile.html';
@@ -286,14 +280,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
         btn.disabled = true;
         const { error } = await db.auth.signInWithPassword({ email: phoneToEmail(phone), password });
-        btn.disabled = false;
 
         if (error) {
-            alert(error.status === 429
-                ? 'محاولات كتير. استنى شوية وجرب تاني.'
-                : 'رقم الهاتف أو كلمة السر غير صحيحة');
+            console.error('login error:', error);
+            let msg = 'تعذر تسجيل الدخول الآن. حاول مرة تانية بعد شوية.';
+            if (error.status === 429) {
+                msg = 'محاولات كتير. استنى شوية وجرب تاني.';
+            } else if (error.code === 'user_banned' || /banned/i.test(error.message || '')) {
+                msg = 'الحساب ده موقوف. تواصل مع الأكاديمية.';
+            } else if (error.code === 'invalid_credentials' || /invalid login/i.test(error.message || '')) {
+                msg = 'رقم الهاتف أو كلمة السر غير صحيحة';
+                // نفرّق بين "رقم مش موجود" و"كلمة سر غلط" (بعد الفشل بس)
+                try {
+                    const { data: registered, error: rpcErr } = await db.rpc('phone_registered', { p_phone: phone });
+                    if (!rpcErr && registered === false) msg = 'الرقم ده غير مسجل. تقدر تعمل حساب جديد من صفحة التسجيل.';
+                    else if (!rpcErr && registered === true) msg = 'كلمة السر غير صحيحة.';
+                } catch (_) { /* نفضل على الرسالة العامة */ }
+            }
+            btn.disabled = false;
+            alert(msg);
             return;
         }
+        btn.disabled = false;
         window.location.href = 'profile.html';
     });
 });
@@ -322,6 +330,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const mem = document.getElementById('profileMembership');
     if (mem) mem.textContent = '#' + student.membership_number;
     loadSubscriptionBox(session.user.id);
+    initProfilePhoto(session.user.id);
 });
 
 // يشرح سبب فشل تحميل الملف الشخصي بدل ما يخرج المستخدم فجأة
@@ -330,32 +339,29 @@ function showProfileError(error, noRow) {
     const m = ((error && error.message) || '').toLowerCase();
     let msg;
     if (noRow) {
-        msg = 'الحساب المسجّل دخوله هنا مش حساب طالب (غالباً حساب موظف دخلت بيه من بوابة الإدارة). سجّل خروج وادخل برقم هاتف الطالب.';
+        msg = 'الحساب ده مش حساب طالب. سجّل خروج وادخل برقم هاتف الطالب.';
     } else if (code === '42703' || code === 'PGRST204' || m.includes('column')) {
-        msg = 'جدول students في Supabase شكله قديم (أعمدته مختلفة). شغّل ملف schema.sql كاملاً.';
+        msg = 'تعذر تحميل بياناتك حالياً. حاول مرة تانية بعد شوية أو تواصل مع الأكاديمية.';
     } else if (code === '42P01' || code === 'PGRST205' || m.includes('does not exist') || m.includes('schema cache')) {
-        msg = 'جدول students مش موجود في Supabase. شغّل ملف schema.sql كاملاً.';
+        msg = 'تعذر تحميل بياناتك حالياً. حاول مرة تانية بعد شوية أو تواصل مع الأكاديمية.';
     } else if (code === '42501' || m.includes('permission denied')) {
-        msg = 'مفيش صلاحية قراءة على جدول students. شغّل ملف schema.sql كاملاً عشان يضيف سياسة القراءة.';
+        msg = 'تعذر تحميل بياناتك حالياً. حاول مرة تانية بعد شوية أو تواصل مع الأكاديمية.';
     } else if (m.includes('jwt') || (error && error.status === 401)) {
-        msg = 'جلسة الدخول غير صالحة. سجّل خروج وادخل تاني.';
+        msg = 'انتهت جلسة الدخول. سجّل خروج وادخل تاني.';
     } else if (m.includes('failed to fetch')) {
         msg = 'مفيش اتصال بالسيرفر. تأكد من الإنترنت وحدّث الصفحة.';
     } else {
         msg = 'تعذر تحميل بياناتك.';
     }
-    const tech = error ? [error.status, error.code, error.message].filter(Boolean).join(' | ') : 'no row returned (0 rows)';
     console.error('profile load error:', error || 'no row');
 
     const card = document.createElement('div');
     card.className = 'md:col-span-2 rounded-3xl border border-red-800 bg-red-900/20 p-6 text-center';
-    card.innerHTML = '<p class="text-red-300 font-bold mb-2"></p>' +
-        '<p class="text-xs text-slate-500 mb-4" dir="ltr"></p>' +
+    card.innerHTML = '<p class="text-red-300 font-bold mb-4"></p>' +
         '<div class="flex gap-3 justify-center flex-wrap">' +
         '<button type="button" class="px-5 py-2.5 rounded-full border border-red-500 text-red-400 font-bold hover:bg-red-900/30" id="errLogout">تسجيل خروج</button>' +
         '<button type="button" class="px-5 py-2.5 rounded-full border border-sky-500 text-sky-400 font-bold hover:bg-sky-900/50" id="errRetry">إعادة المحاولة</button></div>';
     card.children[0].textContent = msg;
-    card.children[1].textContent = 'Technical details: ' + tech;
     const grid = document.getElementById('profileName').closest('.grid');
     grid.innerHTML = '';
     grid.appendChild(card);
@@ -608,4 +614,81 @@ async function loadSubscriptionBox(studentId) {
         live.length ? 'تجديد أو إضافة باقة' : 'اشترك من جديد');
     a.href = 'subscriptions.html';
     box.appendChild(a);
+}
+
+
+// ---------- 7) صورة الطالب (تخزين خاص + روابط مؤقتة) ----------
+const PHOTO_BUCKET = 'student-photos';
+const photoPath = id => `${id}/photo.jpg`;
+
+async function toSquareJpeg(file, size = 400) {
+    if (!file || !/^image\//.test(file.type)) throw new Error('not_image');
+    if (file.size > 15 * 1024 * 1024) throw new Error('too_big');
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await new Promise((res, rej) => {
+            const i = new Image();
+            i.onload = () => res(i);
+            i.onerror = () => rej(new Error('bad_image'));
+            i.src = url;
+        });
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        if (!side) throw new Error('bad_image');
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        return await new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('encode_failed')), 'image/jpeg', 0.85));
+    } finally { URL.revokeObjectURL(url); }
+}
+function photoErrorText(err) {
+    const m = String((err && err.message) || '');
+    if (m === 'not_image') return 'اختار ملف صورة (JPG أو PNG).';
+    if (m === 'too_big') return 'الصورة كبيرة قوي. اختار صورة أصغر.';
+    if (m === 'bad_image') return 'الصورة دي مش مدعومة. جرّب صورة JPG أو PNG.';
+    return 'تعذر رفع الصورة. حاول مرة تانية.';
+}
+
+function initProfilePhoto(studentId) {
+    const btn = document.getElementById('photoBtn');
+    if (!btn) return;
+    const input = document.getElementById('photoInput'), img = document.getElementById('profilePhoto'),
+          icon = document.getElementById('profilePhotoIcon'), msg = document.getElementById('photoMsg'),
+          rm = document.getElementById('photoRemove');
+    const say = (text, ok) => { msg.textContent = text; msg.className = 'text-xs mt-3 ' + (ok ? 'text-green-400' : 'text-red-400'); };
+
+    async function show() {
+        const { data, error } = await db.storage.from(PHOTO_BUCKET).createSignedUrl(photoPath(studentId), 300);
+        const has = !error && !!(data && data.signedUrl);
+        img.classList.toggle('hidden', !has);
+        icon.classList.toggle('hidden', has);
+        rm.classList.toggle('hidden', !has);
+        if (has) img.src = data.signedUrl;
+    }
+
+    btn.onclick = () => input.click();
+    input.onchange = async () => {
+        const file = input.files[0]; input.value = '';
+        if (!file) return;
+        btn.disabled = true; say('جاري رفع الصورة...', true);
+        try {
+            const blob = await toSquareJpeg(file);
+            const { error } = await db.storage.from(PHOTO_BUCKET).upload(photoPath(studentId), blob, { contentType: 'image/jpeg', upsert: true });
+            if (error) throw error;
+            say('تم حفظ الصورة.', true);
+            await show();
+        } catch (err) {
+            console.error('photo upload error:', err);
+            say(photoErrorText(err), false);
+        } finally { btn.disabled = false; }
+    };
+    rm.onclick = async () => {
+        if (!confirm('حذف صورتك؟')) return;
+        const { error } = await db.storage.from(PHOTO_BUCKET).remove([photoPath(studentId)]);
+        if (error) { console.error('photo remove error:', error); return say('تعذر حذف الصورة.', false); }
+        say('تم حذف الصورة.', true);
+        show();
+    };
+    show();
 }

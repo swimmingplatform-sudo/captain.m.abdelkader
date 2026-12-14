@@ -25,8 +25,13 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div class="reveal bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-700">
                     <div class="flex items-center gap-4 mb-6 border-b border-slate-700 pb-4">
-                        <div class="w-16 h-16 bg-sky-900/50 rounded-full flex items-center justify-center text-sky-400">
-                            <i class="fa-solid fa-user text-3xl"></i>
+                        <div class="relative shrink-0">
+                            <div class="w-20 h-20 bg-sky-900/50 rounded-full overflow-hidden flex items-center justify-center text-sky-400">
+                                <img id="profilePhoto" alt="صورتي" class="hidden w-full h-full object-cover">
+                                <i id="profilePhotoIcon" class="fa-solid fa-user text-3xl"></i>
+                            </div>
+                            <button id="photoBtn" type="button" aria-label="تغيير الصورة" class="absolute -bottom-1 -left-1 w-8 h-8 rounded-full bg-sky-600 hover:bg-sky-500 text-white text-xs flex items-center justify-center border-2 border-slate-800 disabled:opacity-60"><i class="fa-solid fa-camera"></i></button>
+                            <input id="photoInput" type="file" accept="image/*" class="hidden">
                         </div>
                         <div>
                             <h2 class="text-xl font-bold text-white" id="profileName">جاري التحميل...</h2>
@@ -38,6 +43,8 @@
                         <div class="flex justify-between items-center"><span class="text-slate-400">النوع:</span><span class="font-semibold text-white" id="profileGender">-</span></div>
                         <div class="flex justify-between items-center"><span class="text-slate-400">رقم العضوية:</span><span class="font-semibold text-white" id="profileMembership">-</span></div>
                     </div>
+                    <p id="photoMsg" class="hidden text-xs mt-3"></p>
+                    <p class="text-xs text-slate-500 mt-4">برفع الصورة تؤكد موافقة ولي الأمر على استخدامها داخل الأكاديمية فقط. <button id="photoRemove" type="button" class="hidden text-red-400 hover:underline">حذف الصورة</button></p>
                 </div>
 
                 <div class="reveal bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-700">
