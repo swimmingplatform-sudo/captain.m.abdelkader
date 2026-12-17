@@ -11,14 +11,14 @@ const SUPABASE_KEY = 'sb_publishable_LJeF9wcjvYQMMGVIOIJjSQ_2nDjZ5zX'; // مفت
 const PHONE_EMAIL_DOMAIN = 'students.swimacademy-app.com';
 
 // رقم واتساب الأكاديمية بالصيغة الدولية بدون + وبدون مسافات (غيّره لرقمكم الحقيقي)
-const WHATSAPP_NUMBER = '201000000000';
+const WHATSAPP_NUMBER = '201023142183';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // ---------- الحماية من البوتات (Cloudflare Turnstile) ----------
 // حط هنا الـ Site Key من Cloudflare (مفتاح عام، مش سر). فاضي = الحماية مقفولة في الصفحة دي.
 // الـ Secret Key مكانه Supabase بس: Authentication > Attack Protection. متحطوش هنا ولا تبعتوه لحد.
-const TURNSTILE_SITE_KEY = '';
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGzxig4APOxq5cPK';
 const CAPTCHA_ON = !!TURNSTILE_SITE_KEY;
 let captchaWidget = null;
 function initCaptcha(id) {
