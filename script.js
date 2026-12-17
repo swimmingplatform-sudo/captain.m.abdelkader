@@ -15,6 +15,29 @@ const WHATSAPP_NUMBER = '201000000000';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+// ---------- الحماية من البوتات (Cloudflare Turnstile) ----------
+// حط هنا الـ Site Key من Cloudflare (مفتاح عام، مش سر). فاضي = الحماية مقفولة في الصفحة دي.
+// الـ Secret Key مكانه Supabase بس: Authentication > Attack Protection. متحطوش هنا ولا تبعتوه لحد.
+const TURNSTILE_SITE_KEY = '';
+const CAPTCHA_ON = !!TURNSTILE_SITE_KEY;
+let captchaWidget = null;
+function initCaptcha(id) {
+    const box = document.getElementById(id);
+    if (!box || !CAPTCHA_ON) return;
+    const render = () => {
+        if (!window.turnstile || captchaWidget !== null) return;
+        captchaWidget = window.turnstile.render(box, {
+            sitekey: TURNSTILE_SITE_KEY, theme: 'dark', language: 'ar',
+            size: window.innerWidth < 400 ? 'compact' : 'flexible',
+        });
+    };
+    if (window.turnstile) render(); else window.addEventListener('load', render);
+}
+const captchaTokenOrNull = () => (CAPTCHA_ON && captchaWidget !== null && window.turnstile) ? (window.turnstile.getResponse(captchaWidget) || null) : null;
+const resetCaptcha = () => { if (captchaWidget !== null && window.turnstile) window.turnstile.reset(captchaWidget); };   // التوكن بيتستخدم مرة واحدة
+const isCaptchaError = e => /captcha/i.test((e && (e.message || e.code)) || '');
+const CAPTCHA_MSG = 'فشل التحقق الأمني. حدّث الصفحة وحاول تاني.';
+
 // ---------- 2) أدوات مساعدة ----------
 const PHONE_REGEX = /^(010|011|012|015)\d{8}$/;
 
@@ -34,6 +57,7 @@ async function getSession() {
 }
 
 async function logout() {
+    try { sessionStorage.removeItem('qrShown'); } catch (_) {}
     await db.auth.signOut();
     window.location.href = 'index.html';
 }
@@ -238,18 +262,24 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        const captchaToken = captchaTokenOrNull();
+        if (CAPTCHA_ON && !captchaToken) { showBanner('أكمل التحقق الأمني الأول.'); return; }
+
         submitBtn.disabled = true;
         const { data, error } = await db.auth.signUp({
             email: phoneToEmail(phone),
             password,
             options: {
-                data: { name, phone, parent_name: parentName, parent_phone: parentPhone, age, gender }
+                data: { name, phone, parent_name: parentName, parent_phone: parentPhone, age, gender },
+                captchaToken
             }
         });
         submitBtn.disabled = false;
 
         if (error) {
             console.error('signUp error:', error);
+            resetCaptcha();
+            if (isCaptchaError(error)) { showBanner(CAPTCHA_MSG); return; }
             const { field, msg } = explainSignupError(error);
             if (field) showFieldError($(field), msg);
             showBanner(msg);
@@ -278,14 +308,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!PHONE_REGEX.test(phone)) return alert('رقم الهاتف غير صحيح');
 
+        const captchaToken = captchaTokenOrNull();
+        if (CAPTCHA_ON && !captchaToken) return alert('أكمل التحقق الأمني الأول.');
+
         btn.disabled = true;
-        const { error } = await db.auth.signInWithPassword({ email: phoneToEmail(phone), password });
+        const { error } = await db.auth.signInWithPassword({ email: phoneToEmail(phone), password, options: { captchaToken } });
 
         if (error) {
             console.error('login error:', error);
+            resetCaptcha();
             let msg = 'تعذر تسجيل الدخول الآن. حاول مرة تانية بعد شوية.';
             if (error.status === 429) {
                 msg = 'محاولات كتير. استنى شوية وجرب تاني.';
+            } else if (isCaptchaError(error)) {
+                msg = CAPTCHA_MSG;
             } else if (error.code === 'user_banned' || /banned/i.test(error.message || '')) {
                 msg = 'الحساب ده موقوف. تواصل مع الأكاديمية.';
             } else if (error.code === 'invalid_credentials' || /invalid login/i.test(error.message || '')) {
@@ -331,6 +367,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (mem) mem.textContent = '#' + student.membership_number;
     loadSubscriptionBox(session.user.id);
     initProfilePhoto(session.user.id);
+    initQrCode(session.user.id);
 });
 
 // يشرح سبب فشل تحميل الملف الشخصي بدل ما يخرج المستخدم فجأة
@@ -692,3 +729,96 @@ function initProfilePhoto(studentId) {
     };
     show();
 }
+
+
+// ---------- 8) كود الحضور (QR): بيظهر دقيقة، وبيتجدد بطلب جديد ----------
+// الكود بيتولّد من السيرفر (student_issue_qr) وصلاحيته قصيرة. اللي بيتحط في الـ QR رابط لصفحة qr.html
+// في موقعنا، فلو اتصوّر بكاميرا عادية يفتح الصفحة دي، ولو اتمسح من موقع الإدارة بيظهر الطالب لوحده.
+const QR_SHOW_SECONDS = 60;
+
+function drawQr(canvas, text) {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount(), cell = 6, quiet = 4, size = (n + quiet * 2) * cell;
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+        if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+}
+
+function initQrCode(uid) {
+    const show = document.getElementById('qrShow');
+    if (!show) return;
+    const box = document.getElementById('qrBox'), canvas = document.getElementById('qrCanvas'),
+          timerEl = document.getElementById('qrTimer'), renew = document.getElementById('qrRenew'),
+          msg = document.getElementById('qrMsg'), codeEl = document.getElementById('qrCodeText');
+    const KEY = 'qrShown';                       // بيفضل طول ما التاب مفتوح، علشان لو خرج من الصفحة ورجع يلاقي نفس الكود
+    let tick = null;
+    const say = text => { msg.textContent = text || ''; msg.classList.toggle('hidden', !text); };
+    const stopTick = () => { if (tick) { clearInterval(tick); tick = null; } };
+    const save = st => { try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch (_) {} };
+    const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) { return null; } };
+
+    function showExpired() {                     // انتهى: الكود يختفي ويطلب كود جديد
+        stopTick();
+        show.classList.add('hidden');
+        box.classList.remove('hidden');
+        canvas.parentElement.classList.add('hidden');
+        canvas.width = canvas.height = 1;
+        codeEl.textContent = ''; codeEl.classList.add('hidden');
+        timerEl.textContent = 'انتهى الكود.';
+        renew.classList.remove('hidden');
+    }
+    function display(st) {                       // st = { uid, token, code, end }
+        drawQr(canvas, new URL('qr.html', location.href).href + '#t=' + st.token);
+        codeEl.textContent = st.code ? st.code.slice(0, 4) + ' ' + st.code.slice(4) : '';
+        codeEl.classList.remove('hidden');
+        show.classList.add('hidden');
+        box.classList.remove('hidden');
+        canvas.parentElement.classList.remove('hidden');
+        renew.classList.add('hidden');
+        stopTick();
+        const update = () => {
+            const left = Math.ceil((st.end - Date.now()) / 1000);
+            if (left > 0) { timerEl.textContent = `الكود بيختفي بعد ${left} ثانية`; return; }
+            save({ uid, end: st.end, expired: true });   // منحتفظش بالكود بعد ما ينتهي
+            showExpired();
+        };
+        update();
+        if (Date.now() < st.end) tick = setInterval(update, 250);
+    }
+
+    async function issue(btn) {
+        say(''); stopTick();
+        btn.disabled = true;
+        try {
+            if (typeof qrcode === 'undefined') throw new Error('qr_lib_missing');
+            const { data, error } = await db.rpc('student_issue_qr');
+            const row = data && data[0];
+            if (error || !row || !row.qr_token) throw error || new Error('no_token');
+            const st = { uid, token: row.qr_token, code: row.qr_code, end: Date.now() + QR_SHOW_SECONDS * 1000 };
+            save(st);
+            display(st);
+        } catch (err) {
+            console.error('qr issue error:', err);
+            say(err && err.message === 'qr_lib_missing'
+                ? 'تعذر تحميل مكتبة الكود. تأكد من الإنترنت وحدّث الصفحة.'
+                : 'تعذر إنشاء الكود. حاول مرة تانية. (لو حسابك مقفول تواصل مع الأكاديمية)');
+        } finally { btn.disabled = false; }
+    }
+    show.onclick = () => issue(show);
+    renew.onclick = () => issue(renew);
+
+    // رجوع للصفحة: نفس الكود والعدّاد بيكمّل، أو رسالة الانتهاء لو خلص
+    const st = load();
+    if (st && st.uid === uid) {
+        if (st.token && st.end > Date.now()) display(st);
+        else if (Date.now() - st.end < 10 * 60 * 1000) showExpired();
+        else { try { sessionStorage.removeItem(KEY); } catch (_) {} }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => initCaptcha('captchaBox'));

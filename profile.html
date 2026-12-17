@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ملفي الشخصي | أكاديمية السباحة</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="theme.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="tailwind.css">
 </head>
 <body data-nav="profile" class="bg-slate-900 text-white transition-colors duration-500">
 
@@ -56,6 +56,19 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="reveal md:col-span-2 bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-700 text-center">
+                    <h2 class="text-xl font-bold text-white mb-2">كود الحضور</h2>
+                    <p class="text-sm text-slate-400 mb-5">اضغط لإظهار الكود وورّيه للمشرف عند دخولك (QR وكود أرقام جنبه). بيظهر دقيقة واحدة وبيتغير كل مرة.</p>
+                    <button id="qrShow" type="button" class="btn-coral px-6 py-2.5 disabled:opacity-60">إظهار كود الحضور</button>
+                    <div id="qrBox" class="hidden">
+                        <div class="inline-block bg-white p-2 rounded-2xl"><canvas id="qrCanvas" style="width:min(16rem,70vw);height:auto;display:block"></canvas></div>
+                        <p id="qrCodeText" dir="ltr" class="text-3xl font-black tracking-widest text-white mt-3"></p>
+                        <p id="qrTimer" class="text-sm text-slate-300 mt-3 font-semibold"></p>
+                        <button id="qrRenew" type="button" class="hidden mt-3 px-6 py-2.5 rounded-full border border-sky-500 text-sky-300 font-bold hover:bg-sky-900/50 disabled:opacity-60">إنشاء كود جديد</button>
+                    </div>
+                    <p id="qrMsg" class="hidden text-sm mt-4 text-red-400"></p>
+                </div>
             </div>
         </div>
     </section>
@@ -63,6 +76,7 @@
     <div id="site-footer"></div>
     <script src="layout.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
