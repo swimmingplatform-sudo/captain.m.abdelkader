@@ -11,14 +11,14 @@ const SUPABASE_KEY = 'sb_publishable_LJeF9wcjvYQMMGVIOIJjSQ_2nDjZ5zX'; // مفت
 const PHONE_EMAIL_DOMAIN = 'students.swimacademy-app.com';
 
 // رقم واتساب الأكاديمية بالصيغة الدولية بدون + وبدون مسافات (غيّره لرقمكم الحقيقي)
-const WHATSAPP_NUMBER = '201023142183';
+const WHATSAPP_NUMBER = '201000000000';
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'swim-student-auth' } });   // مفتاح جلسة خاص بموقع الطلاب
 
 // ---------- الحماية من البوتات (Cloudflare Turnstile) ----------
 // حط هنا الـ Site Key من Cloudflare (مفتاح عام، مش سر). فاضي = الحماية مقفولة في الصفحة دي.
 // الـ Secret Key مكانه Supabase بس: Authentication > Attack Protection. متحطوش هنا ولا تبعتوه لحد.
-const TURNSTILE_SITE_KEY = '0x4AAAAAAGzxig4APOxq5cPK';
+const TURNSTILE_SITE_KEY = '';
 const CAPTCHA_ON = !!TURNSTILE_SITE_KEY;
 let captchaWidget = null;
 function initCaptcha(id) {
@@ -338,6 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         btn.disabled = false;
+        await studentForcePasswordIfNeeded();
         window.location.href = 'profile.html';
     });
 });
@@ -348,6 +349,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const session = await getSession();
     if (!session) { window.location.href = 'login.html'; return; }
+    await studentForcePasswordIfNeeded();
 
     // RLS بيرجع صف الطالب نفسه فقط، حتى لو حد غيّر أي حاجة في المتصفح
     const { data: student, error } = await db.from('students')
@@ -822,3 +824,60 @@ function initQrCode(uid) {
 }
 
 document.addEventListener('DOMContentLoaded', () => initCaptcha('captchaBox'));
+
+// ---------- كلمة سر مؤقتة: لازم الطالب يختار كلمة جديدة قبل ما يكمّل ----------
+// بتتفعّل لما الإدارة تعمل "كلمة سر جديدة" للطالب (reset-password + step21.sql).
+async function studentForcePasswordIfNeeded() {
+    const { data: must, error: mErr } = await db.rpc('my_student_must_change');
+    if (mErr) { console.error('my_student_must_change error (step21 اتنفذ؟):', mErr); return; }
+    if (must !== true) return;
+
+    const EYE_ON = '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.04 12.32a1 1 0 0 1 0-.64C3.42 7.51 7.36 4.5 12 4.5c4.64 0 8.57 3.01 9.96 7.18.07.21.07.43 0 .64C20.58 16.49 16.64 19.5 12 19.5c-4.64 0-8.57-3.01-9.96-7.18Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>';
+    const EYE_OFF = '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.22A10.48 10.48 0 0 0 1.93 12c1.39 4.18 5.33 7.19 9.97 7.19 1.99 0 3.84-.55 5.42-1.51M6.23 6.23A10.45 10.45 0 0 1 12 4.5c4.64 0 8.58 3.01 9.97 7.18a10.5 10.5 0 0 1-4.29 5.45M6.23 6.23 3 3m3.23 3.23 3.65 3.65m7.89 7.89L21 21m-3.23-3.23-3.65-3.65m0 0a3 3 0 1 0-4.24-4.24m4.24 4.24L9.88 9.88"/></svg>';
+    const INPUT = 'w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 pl-12 focus:outline-none focus:ring-2 focus:ring-sky-500 text-white transition';
+
+    await new Promise(resolve => {
+        const wrap = mk('div', 'fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-4');
+        const card = mk('form', 'w-full max-w-sm bg-slate-800 border border-slate-700 rounded-3xl shadow-2xl p-6');
+        const field = () => {
+            const input = Object.assign(mk('input', INPUT), { type: 'password', required: true, minLength: 8, maxLength: 64, autocomplete: 'new-password' });
+            const box = mk('div', 'relative mb-3');
+            const eye = Object.assign(mk('button', 'absolute inset-y-0 left-0 px-4 text-slate-400 hover:text-sky-400 transition'), { type: 'button' });
+            eye.setAttribute('aria-label', 'إظهار أو إخفاء كلمة السر');
+            eye.innerHTML = EYE_ON;
+            eye.onclick = () => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; eye.innerHTML = show ? EYE_OFF : EYE_ON; };
+            box.append(input, eye);
+            return { input, box };
+        };
+        const f1 = field(), f2 = field();
+        const err = mk('p', 'hidden text-sm text-red-400 mb-3');
+        const go = mk('button', 'w-full bg-gradient-to-r from-sky-500 to-blue-600 text-white py-3 rounded-xl font-bold disabled:opacity-60', 'حفظ كلمة السر والدخول');
+        const out = Object.assign(mk('button', 'w-full mt-3 text-sm text-slate-400 hover:text-white', 'خروج'), { type: 'button' });
+        out.onclick = async () => { try { sessionStorage.removeItem('qrShown'); } catch (_) {} await db.auth.signOut(); window.location.href = 'login.html'; };
+        card.append(mk('h1', 'text-xl font-black text-white mb-1', 'اختار كلمة سر جديدة'),
+            mk('p', 'text-slate-400 text-sm mb-4', 'كلمة السر اللي دخلت بيها مؤقتة. اختار كلمة سر خاصة بيك (8 حروف على الأقل) علشان تكمّل.'),
+            mk('label', 'block text-sm font-semibold text-slate-300 mb-1', 'كلمة السر الجديدة'), f1.box,
+            mk('label', 'block text-sm font-semibold text-slate-300 mb-1', 'أعد كتابتها'), f2.box, err, go, out);
+        const fail = t => { err.textContent = t; err.classList.remove('hidden'); };
+        card.addEventListener('submit', async e => {
+            e.preventDefault();
+            err.classList.add('hidden');
+            if (f1.input.value.length < 8) return fail('كلمة السر لازم تكون 8 حروف على الأقل.');
+            if (f1.input.value !== f2.input.value) return fail('الكلمتين مش متطابقتين.');
+            go.disabled = true;
+            const { error } = await db.auth.updateUser({ password: f1.input.value });
+            if (error) {
+                console.error('student update password error:', error);
+                go.disabled = false;
+                return fail(error.code === 'same_password' ? 'الكلمة الجديدة لازم تختلف عن المؤقتة.'
+                    : error.code === 'weak_password' ? 'كلمة السر ضعيفة. جرّب كلمة أقوى.' : 'تعذر تغيير كلمة السر. حاول مرة تانية.');
+            }
+            const { error: e2 } = await db.rpc('clear_student_must_change');
+            if (e2) { console.error('clear student flag error:', e2); go.disabled = false; return fail('اتغيّرت كلمة السر لكن تعذر إكمال الدخول. ادخل بالكلمة الجديدة.'); }
+            wrap.remove();
+            resolve();
+        });
+        wrap.append(card); document.body.append(wrap);
+        f1.input.focus();
+    });
+}
