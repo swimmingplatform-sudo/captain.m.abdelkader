@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex,nofollow">
+    <title>منصاتي | أكاديمية السباحة</title>
+    <script src="theme.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="tailwind.css">
+    <style>
+        /* أنماط الصفحة دي لوحدها: مش محتاجة إعادة بناء tailwind.css */
+        .portal-wrap { min-height: 100vh; padding: 8rem 1rem 4rem; display: flex; align-items: center; justify-content: center; }
+        .portal-box { width: 100%; max-width: 46rem; text-align: center; }
+        .portal-hi { font-size: 2rem; font-weight: 900; margin: 0 0 .25rem; }
+        .portal-role { color: #43d6d0; font-weight: 700; margin: 0; }
+        .portal-empty { color: #8ea6b6; margin-top: 2rem; }
+        .portal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem; margin-top: 2rem; }
+        .portal-card { display: block; text-decoration: none; color: #fff; background: linear-gradient(160deg, #0f2740, #0b3a52);
+            border: 1px solid rgba(67,214,208,.35); border-radius: 1.75rem; padding: 2.25rem 1.5rem;
+            transition: transform .25s, box-shadow .25s, border-color .25s; }
+        .portal-card:hover, .portal-card:focus-visible { transform: translateY(-6px); border-color: #43d6d0; box-shadow: 0 18px 40px rgba(22,191,194,.25); outline: none; }
+        .portal-ico { width: 4.5rem; height: 4.5rem; margin: 0 auto 1rem; border-radius: 1.25rem; display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; background: rgba(22,191,194,.15); color: #8eeae6; }
+        .portal-card h2 { font-size: 1.5rem; font-weight: 900; margin: 0 0 .35rem; }
+        .portal-card p { color: #8ea6b6; font-size: .9rem; margin: 0; }
+    </style>
+</head>
+<body data-nav="profile" class="bg-slate-900 text-white">
+
+    <div id="site-nav"></div>
+
+    <section class="portal-wrap">
+        <div id="portalBox" class="portal-box"><p style="color:#8ea6b6">جاري التحميل...</p></div>
+    </section>
+
+    <div id="site-footer"></div>
+    <script src="layout.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+    <script src="script.js"></script>
+</body>
+</html>

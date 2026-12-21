@@ -13,12 +13,12 @@ const PHONE_EMAIL_DOMAIN = 'students.swimacademy-app.com';
 // رقم واتساب الأكاديمية بالصيغة الدولية بدون + وبدون مسافات (غيّره لرقمكم الحقيقي)
 const WHATSAPP_NUMBER = '201000000000';
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'swim-student-auth' } });   // مفتاح جلسة خاص بموقع الطلاب
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'swim-auth' } });   // نفس المفتاح في المواقع التلاتة: دخول واحد يفتح كل حاجة
 
 // ---------- الحماية من البوتات (Cloudflare Turnstile) ----------
 // حط هنا الـ Site Key من Cloudflare (مفتاح عام، مش سر). فاضي = الحماية مقفولة في الصفحة دي.
 // الـ Secret Key مكانه Supabase بس: Authentication > Attack Protection. متحطوش هنا ولا تبعتوه لحد.
-const TURNSTILE_SITE_KEY = '0x4AAAAAAGzxig4APOxq5cPK';
+const TURNSTILE_SITE_KEY = '';
 const CAPTCHA_ON = !!TURNSTILE_SITE_KEY;
 let captchaWidget = null;
 function initCaptcha(id) {
@@ -49,6 +49,23 @@ function normalizePhone(value) {
         .replace(/\D/g, '');
 }
 const phoneToEmail = phone => `${phone}@${PHONE_EMAIL_DOMAIN}`;
+
+// ---------- بوابة الموظفين: بعد الدخول من صفحة الطلاب، الموظف بيتحوّل لصفحة "منصاتي" ----------
+// الروابط نسبية (المواقع التلاتة على نفس الدومين). لو غيّرت أسماء الريبوهات أو الدومين عدّلهم هنا.
+const ADMIN_URL = '../staff/';
+const SCAN_URL = '../scan/';
+const STAFF_PLATFORMS = {       // كل رتبة تدخل أنهي منصات
+    founder: ['admin', 'scan'], deputy: ['admin', 'scan'], general_supervisor: ['admin', 'scan'],
+    coach: ['admin'], receptionist: ['scan'],
+};
+const STAFF_ROLE_AR = { founder: 'مؤسس', deputy: 'نائب', general_supervisor: 'مشرف عام', coach: 'مدرب', receptionist: 'استقبال' };
+function goTo(url) { window.location.href = url; }
+// صف الموظف بتاع الحساب الحالي (RLS بيرجّعه للموظف نفسه بس، فالطالب بيطلعله null)
+async function getStaffInfo(uid) {
+    const { data, error } = await db.from('staff').select('name, role, is_active').eq('id', uid).maybeSingle();
+    if (error) { console.error('staff lookup error:', error); return null; }
+    return data;
+}
 const countWords = s => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 
 async function getSession() {
@@ -113,6 +130,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const session = await getSession();
     if (loginBtn) loginBtn.classList.toggle('hidden', !!session);
     if (profileBtn) profileBtn.classList.toggle('hidden', !session);
+    if (profileBtn && session) {                    // الموظف: الزر بيودّيه لصفحة منصاته مش لملف الطالب
+        const st = await getStaffInfo(session.user.id);
+        if (st && st.is_active) { profileBtn.href = 'portal.html'; profileBtn.textContent = 'منصاتي'; }
+    }
 });
 
 // ---------- 4) صفحة التسجيل ----------
@@ -303,16 +324,18 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('submit', async e => {
         e.preventDefault();
         const btn = form.querySelector('button[type="submit"]');
-        const phone = normalizePhone(document.getElementById('loginPhone').value);
+        const raw = document.getElementById('loginPhone').value.trim();
+        const isEmail = raw.includes('@');                  // الموظف ممكن يدخل بإيميل، والطالب برقم الهاتف
+        const phone = isEmail ? '' : normalizePhone(raw);
         const password = document.getElementById('loginPassword').value;
 
-        if (!PHONE_REGEX.test(phone)) return alert('رقم الهاتف غير صحيح');
+        if (!isEmail && !PHONE_REGEX.test(phone)) return alert('اكتب رقم هاتف صحيح (أو البريد الإلكتروني للموظفين).');
 
         const captchaToken = captchaTokenOrNull();
         if (CAPTCHA_ON && !captchaToken) return alert('أكمل التحقق الأمني الأول.');
 
         btn.disabled = true;
-        const { error } = await db.auth.signInWithPassword({ email: phoneToEmail(phone), password, options: { captchaToken } });
+        const { error } = await db.auth.signInWithPassword({ email: isEmail ? raw.toLowerCase() : phoneToEmail(phone), password, options: { captchaToken } });
 
         if (error) {
             console.error('login error:', error);
@@ -325,21 +348,22 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (error.code === 'user_banned' || /banned/i.test(error.message || '')) {
                 msg = 'الحساب ده موقوف. تواصل مع الأكاديمية.';
             } else if (error.code === 'invalid_credentials' || /invalid login/i.test(error.message || '')) {
-                msg = 'رقم الهاتف أو كلمة السر غير صحيحة';
-                // نفرّق بين "رقم مش موجود" و"كلمة سر غلط" (بعد الفشل بس)
-                try {
-                    const { data: registered, error: rpcErr } = await db.rpc('phone_registered', { p_phone: phone });
-                    if (!rpcErr && registered === false) msg = 'الرقم ده غير مسجل. تقدر تعمل حساب جديد من صفحة التسجيل.';
-                    else if (!rpcErr && registered === true) msg = 'كلمة السر غير صحيحة.';
-                } catch (_) { /* نفضل على الرسالة العامة */ }
+                msg = 'بيانات الدخول غير صحيحة.';      // رسالة واحدة لكل الحالات: مفيش كشف لمين مسجّل
             }
             btn.disabled = false;
             alert(msg);
             return;
         }
         btn.disabled = false;
+        const { data: { session: ses } } = await db.auth.getSession();
+        const staff = ses ? await getStaffInfo(ses.user.id) : null;
+        if (staff) {                                         // موظف: على صفحة منصاته
+            if (!staff.is_active) { await db.auth.signOut(); return alert('الحساب ده موقوف. تواصل مع الإدارة.'); }
+            try { await db.auth.signOut({ scope: 'others' }); } catch (_) { /* مش مهم */ }   // حساب واحد = جهاز واحد
+            return goTo('portal.html');
+        }
         await studentForcePasswordIfNeeded();
-        window.location.href = 'profile.html';
+        goTo('profile.html');
     });
 });
 
@@ -349,6 +373,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const session = await getSession();
     if (!session) { window.location.href = 'login.html'; return; }
+    { const st = await getStaffInfo(session.user.id); if (st && st.is_active) { goTo('portal.html'); return; } }
     await studentForcePasswordIfNeeded();
 
     // RLS بيرجع صف الطالب نفسه فقط، حتى لو حد غيّر أي حاجة في المتصفح
@@ -881,3 +906,44 @@ async function studentForcePasswordIfNeeded() {
         f1.input.focus();
     });
 }
+
+
+// ---------- 8) صفحة "منصاتي" (portal.html): أزرار المنصات المسموحة للموظف ----------
+document.addEventListener('DOMContentLoaded', async () => {
+    const box = document.getElementById('portalBox');
+    if (!box) return;
+    const session = await getSession();
+    if (!session) return goTo('login.html');
+    const staff = await getStaffInfo(session.user.id);
+    if (!staff) return goTo('profile.html');                 // طالب مش موظف
+    if (!staff.is_active) { await db.auth.signOut(); alert('الحساب ده موقوف. تواصل مع الإدارة.'); return goTo('login.html'); }
+
+    const PLATFORMS = {
+        admin: { url: ADMIN_URL, icon: staff.role === 'coach' ? 'fa-people-group' : 'fa-user-shield',
+                 title: staff.role === 'coach' ? 'منصة المدرب' : 'منصة الإدارة', desc: staff.role === 'coach' ? 'مجموعاتك وتسجيل الحضور' : 'الطلاب والأكواد والباقات والمجموعات' },
+        scan:  { url: SCAN_URL, icon: 'fa-qrcode', title: 'منصة المسح', desc: 'مسح كود الطالب وتسجيل الحضور' },
+    };
+    const allowed = (STAFF_PLATFORMS[staff.role] || []).map(k => PLATFORMS[k]);
+    const stay = new URLSearchParams(window.location.search).has('stay');
+    if (allowed.length === 1 && !stay) return goTo(allowed[0].url);      // منصة واحدة بس: دخول مباشر
+
+    box.replaceChildren();
+    const hello = document.createElement('div');
+    hello.innerHTML = '<p class="portal-hi"></p><p class="portal-role"></p>';
+    hello.querySelector('.portal-hi').textContent = 'أهلاً ' + staff.name;
+    hello.querySelector('.portal-role').textContent = STAFF_ROLE_AR[staff.role] || staff.role;
+    box.append(hello);
+    if (!allowed.length) {
+        const p = document.createElement('p'); p.className = 'portal-empty';
+        p.textContent = 'مفيش منصات متاحة لحسابك. تواصل مع الإدارة.'; box.append(p); return;
+    }
+    const grid = document.createElement('div'); grid.className = 'portal-grid';
+    allowed.forEach(p => {
+        const a = document.createElement('a'); a.className = 'portal-card'; a.href = p.url;
+        a.innerHTML = '<span class="portal-ico"><i class="fa-solid"></i></span><h2></h2><p></p>';
+        a.querySelector('i').classList.add(p.icon);
+        a.querySelector('h2').textContent = p.title; a.querySelector('p').textContent = p.desc;
+        grid.append(a);
+    });
+    box.append(grid);
+});
