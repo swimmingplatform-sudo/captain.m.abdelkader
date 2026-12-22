@@ -18,7 +18,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { st
 // ---------- الحماية من البوتات (Cloudflare Turnstile) ----------
 // حط هنا الـ Site Key من Cloudflare (مفتاح عام، مش سر). فاضي = الحماية مقفولة في الصفحة دي.
 // الـ Secret Key مكانه Supabase بس: Authentication > Attack Protection. متحطوش هنا ولا تبعتوه لحد.
-const TURNSTILE_SITE_KEY = '0x4AAAAAAGzxig4APOxq5cPK';
+const TURNSTILE_SITE_KEY = '';
 const CAPTCHA_ON = !!TURNSTILE_SITE_KEY;
 let captchaWidget = null;
 function initCaptcha(id) {
@@ -89,7 +89,7 @@ function toEnglishDigits(value) {
 
 document.addEventListener('DOMContentLoaded', () => {
     // السن والهواتف: أي رقم عربي يتحول لإنجليزي فوراً وأي حرف غير رقم يتشال
-    const numericFields = { studentAge: 2, studentPhone: 11, parentPhone: 11, loginPhone: 11 };
+    const numericFields = { studentAge: 2, studentPhone: 11, parentPhone: 11 };
     Object.entries(numericFields).forEach(([id, max]) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -97,6 +97,12 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('input', () => {
             el.value = toEnglishDigits(el.value).replace(/\D/g, '').slice(0, max);
         });
+    });
+    // خانة الدخول: رقم الهاتف (الطالب) أو الإيميل (الموظف). بنحوّل الأرقام العربي بس، ومنمسحش حروف ومنحدّدش طول.
+    const loginId = document.getElementById('loginPhone');
+    if (loginId) loginId.addEventListener('input', () => {
+        const fixed = toEnglishDigits(loginId.value);
+        if (fixed !== loginId.value) loginId.value = fixed;
     });
 
     // عين إظهار/إخفاء كلمة السر لكل حقول الباسورد
