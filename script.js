@@ -18,7 +18,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { st
 // ---------- الحماية من البوتات (Cloudflare Turnstile) ----------
 // حط هنا الـ Site Key من Cloudflare (مفتاح عام، مش سر). فاضي = الحماية مقفولة في الصفحة دي.
 // الـ Secret Key مكانه Supabase بس: Authentication > Attack Protection. متحطوش هنا ولا تبعتوه لحد.
-const TURNSTILE_SITE_KEY = '';
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGzxig4APOxq5cPK';
 const CAPTCHA_ON = !!TURNSTILE_SITE_KEY;
 let captchaWidget = null;
 function initCaptcha(id) {
@@ -68,13 +68,31 @@ async function getStaffInfo(uid) {
 }
 const countWords = s => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 
+// ---------- جلسة الطالب: شهر من آخر دخول (الموظفين ليهم قواعد تانية، فبنشيل العلامة عند دخولهم) ----------
+const STUDENT_SESSION_MS = 30 * 24 * 3600 * 1000;
+const LOGIN_AT_KEY = 'swim-student-login-at';
+function markStudentLogin() { try { localStorage.setItem(LOGIN_AT_KEY, String(Date.now())); } catch (_) {} }
+function clearStudentLogin() { try { localStorage.removeItem(LOGIN_AT_KEY); } catch (_) {} }
+function studentSessionExpired() {
+    try { const t = Number(localStorage.getItem(LOGIN_AT_KEY)); return !!t && Date.now() - t > STUDENT_SESSION_MS; } catch (_) { return false; }
+}
 async function getSession() {
     const { data } = await db.auth.getSession();
+    if (data.session && studentSessionExpired()) { clearStudentLogin(); await db.auth.signOut(); return null; }
     return data.session;
 }
 
+// حالة حسابي كطالب: pending | approved | promoted | none (موظف). لو الدالة مش موجودة (step27 ما اتنفذش) مبنقفلش على حد.
+async function getStudentStatus() {
+    const { data, error } = await db.rpc('my_student_status');
+    if (error) { console.error('student status error (step27 اتنفذ؟):', error); return 'approved'; }
+    return data;
+}
+const PENDING_MSG = 'طلب تسجيلك لسه قيد المراجعة. هنتواصل معاك أول ما الإدارة توافق وبعدها تقدر تدخل.';
+
 async function logout() {
     try { sessionStorage.removeItem('qrShown'); } catch (_) {}
+    clearStudentLogin();
     await db.auth.signOut();
     window.location.href = 'index.html';
 }
@@ -318,6 +336,19 @@ document.addEventListener('DOMContentLoaded', () => {
             showBanner('تم إنشاء حسابك. جرب تسجيل الدخول الآن.');
             return;
         }
+        if ((await getStudentStatus()) === 'pending') {          // لازم الإدارة توافق قبل ما يدخل
+            await db.auth.signOut();
+            form.replaceChildren();
+            const done = document.createElement('div');
+            done.style.cssText = 'text-align:center;padding:2rem 1rem';
+            const ic = document.createElement('div'); ic.style.cssText = 'font-size:3rem'; ic.textContent = '✅';
+            const h = document.createElement('h2'); h.style.cssText = 'font-size:1.5rem;font-weight:900;margin:.75rem 0 .5rem'; h.textContent = 'تم استلام طلبك';
+            const p = document.createElement('p'); p.style.cssText = 'color:#8ea6b6;line-height:1.8'; p.textContent = 'هنراجع بياناتك وهنتواصل معاك أول ما الإدارة توافق. بعدها تقدر تدخل برقم هاتفك وكلمة السر اللي اخترتها.';
+            done.append(ic, h, p); form.append(done);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        markStudentLogin();
         window.location.href = 'profile.html';
     });
 });
@@ -366,8 +397,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (staff) {                                         // موظف: على صفحة منصاته
             if (!staff.is_active) { await db.auth.signOut(); return alert('الحساب ده موقوف. تواصل مع الإدارة.'); }
             try { await db.auth.signOut({ scope: 'others' }); } catch (_) { /* مش مهم */ }   // حساب واحد = جهاز واحد
+            clearStudentLogin();
             return goTo('portal.html');
         }
+        if ((await getStudentStatus()) === 'pending') {            // لسه ماوافقوش على تسجيله
+            await db.auth.signOut(); clearStudentLogin();
+            return alert(PENDING_MSG);
+        }
+        markStudentLogin();
         await studentForcePasswordIfNeeded();
         goTo('profile.html');
     });
@@ -380,6 +417,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const session = await getSession();
     if (!session) { window.location.href = 'login.html'; return; }
     { const st = await getStaffInfo(session.user.id); if (st && st.is_active) { goTo('portal.html'); return; } }
+    if ((await getStudentStatus()) === 'pending') { await db.auth.signOut(); clearStudentLogin(); alert(PENDING_MSG); goTo('login.html'); return; }
+    try { if (!localStorage.getItem(LOGIN_AT_KEY)) markStudentLogin(); } catch (_) {}     // جلسات قديمة: العدّاد يبدأ من هنا
     await studentForcePasswordIfNeeded();
 
     // RLS بيرجع صف الطالب نفسه فقط، حتى لو حد غيّر أي حاجة في المتصفح
