@@ -968,7 +968,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                  title: staff.role === 'coach' ? 'منصة المدرب' : 'منصة الإدارة', desc: staff.role === 'coach' ? 'مجموعاتك وتسجيل الحضور' : 'الطلاب والأكواد والباقات والمجموعات' },
         scan:  { url: SCAN_URL, icon: 'fa-qrcode', title: 'منصة المسح', desc: 'مسح كود الطالب وتسجيل الحضور' },
     };
-    const allowed = (STAFF_PLATFORMS[staff.role] || []).map(k => PLATFORMS[k]);
+    // منصة الإدارة بالرتبة (نائب/مشرف/مؤسس/مدرب)، ومنصة المسح بالصلاحية (step28). لو الصلاحيات مش متاحة نرجع للرتبة.
+    const base = STAFF_PLATFORMS[staff.role] || [];
+    let keys = base;
+    const { data: pm, error: pmErr } = await db.rpc('my_permissions');
+    if (!pmErr && pm && !Object.values(pm).every(v => v === 'deny')) {          // كله deny = لسه ماعدّاش التحقق بخطوتين، فنثبت على الرتبة
+        keys = base.filter(k => k !== 'scan');
+        if (pm.scan !== 'deny') keys.push('scan');
+        if (staff.role === 'receptionist') keys = keys.filter(k => k !== 'admin');
+    }
+    const allowed = keys.map(k => PLATFORMS[k]);
     const stay = new URLSearchParams(window.location.search).has('stay');
     if (allowed.length === 1 && !stay) return goTo(allowed[0].url);      // منصة واحدة بس: دخول مباشر
 
