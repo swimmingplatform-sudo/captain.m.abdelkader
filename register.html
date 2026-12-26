@@ -88,6 +88,21 @@
                     <p class="text-xs mt-1 text-slate-500" id="passwordStrengthText">قوة كلمة السر</p>
                 </div>
 
+                <details class="mb-4 bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 text-sm text-slate-300">
+                    <summary class="font-bold text-sky-400" style="cursor:pointer">سياسة الخصوصية</summary>
+                    <ul style="list-style:disc;padding-inline-start:1.25rem;margin-top:.75rem;line-height:1.9">
+                        <li>بنحتفظ باسم الطالب وسنه ونوعه ورقم موبايله، واسم ولي الأمر ورقمه.</li>
+                        <li>وكمان صورة الطالب واشتراكاته وحضوره، لما تتسجل.</li>
+                        <li>بنستخدم البيانات لإدارة التدريب والتواصل معاكم، ومش بنشاركها لأغراض تسويقية.</li>
+                        <li>لو ربطت تليجرام، بنستخدم رقمك عشان نبعتلك التنبيهات.</li>
+                        <li>تقدر تطلب تعديل بياناتك أو مسحها بالتواصل مع إدارة الأكاديمية.</li>
+                    </ul>
+                </details>
+                <label class="mb-5 text-sm text-slate-300" style="display:flex;gap:.5rem;align-items:flex-start;cursor:pointer">
+                    <input type="checkbox" id="privacyAgree" style="margin-top:.3rem;width:1.1rem;height:1.1rem">
+                    <span>قرأت سياسة الخصوصية وأوافق عليها، وأنا ولي الأمر أو مسجّل بموافقته. *</span>
+                </label>
+
                 <div id="captchaBox" class="mb-5 flex justify-center"></div>
                 <button type="submit" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 text-white py-3.5 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2">
                     <i class="fa-solid fa-paper-plane"></i> إرسال الطلب

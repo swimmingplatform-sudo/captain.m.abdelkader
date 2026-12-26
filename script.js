@@ -307,6 +307,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        if (!$('privacyAgree').checked) { showBanner('لازم توافق على سياسة الخصوصية الأول.'); $('privacyAgree').focus(); return; }
+
         const captchaToken = captchaTokenOrNull();
         if (CAPTCHA_ON && !captchaToken) { showBanner('أكمل التحقق الأمني الأول.'); return; }
 
@@ -315,7 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
             email: phoneToEmail(phone),
             password,
             options: {
-                data: { name, phone, parent_name: parentName, parent_phone: parentPhone, age, gender },
+                data: { privacy_accepted_at: new Date().toISOString(), name, phone, parent_name: parentName, parent_phone: parentPhone, age, gender },
                 captchaToken
             }
         });
