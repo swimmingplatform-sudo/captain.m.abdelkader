@@ -440,6 +440,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadSubscriptionBox(session.user.id);
     initProfilePhoto(session.user.id);
     initQrCode(session.user.id);
+    initTelegramLink();
 });
 
 // يشرح سبب فشل تحميل الملف الشخصي بدل ما يخرج المستخدم فجأة
@@ -1013,3 +1014,36 @@ db.from('academy_info').select('*').eq('id', 1).single().then(({ data }) => {
         if (url && url.startsWith('https://')) a.href = url; else a.classList.add('hidden');
     });
 });
+
+// ربط تليجرام من حساب الطالب (step40). الألوان inline لأن tailwind.css مبني مسبقاً.
+async function initTelegramLink() {
+    const anchor = document.getElementById('subscriptionBox');
+    if (!anchor) return;
+    const wrap = document.createElement('div');
+    wrap.style.marginTop = '1rem';
+    anchor.after(wrap);
+    const base = 'display:block;width:100%;text-align:center;font-weight:700;border-radius:.75rem;padding:.75rem;';
+    let link = '';
+    async function paint() {
+        const { data: linked, error } = await db.rpc('student_telegram_status');
+        if (error) { console.error('telegram status error:', error); return wrap.replaceChildren(); }
+        if (linked) {
+            const ok = mk('div', '', '✅ حسابك مرتبط بتليجرام');
+            ok.style.cssText = base + 'color:#4ade80;border:1px solid #22c55e;background:rgba(34,197,94,.12);';
+            return wrap.replaceChildren(ok);
+        }
+        // اللينك بيتجهز قبل الضغطة عشان المتصفح مايمنعش فتحه
+        const { data: token, error: e2 } = await db.rpc('student_telegram_token');
+        if (e2) { console.error('telegram token error:', e2); return wrap.replaceChildren(); }
+        link = 'https://t.me/captain_abdelkader_bot?start=s_' + token;
+        const a = mk('a', '', 'ربط تليجرام');
+        a.style.cssText = base + 'color:#fff;background:#229ED9;';
+        Object.assign(a, { href: link, target: '_blank', rel: 'noopener' });
+        const hint = mk('p', 'text-slate-400 text-sm', 'يوصلك تذكير قبل ما اشتراكك يخلص. دوس الزرار وبعدين Start.');
+        hint.style.marginTop = '.5rem';
+        wrap.replaceChildren(a, hint);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) paint(); });   // لما يرجع من تليجرام
+    paint();
+    setInterval(() => { if (!document.hidden) paint(); }, 8 * 60 * 1000);   // اللينك صالح 10 دقايق
+}
