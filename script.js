@@ -11,7 +11,7 @@ const SUPABASE_KEY = 'sb_publishable_LJeF9wcjvYQMMGVIOIJjSQ_2nDjZ5zX'; // مفت
 const PHONE_EMAIL_DOMAIN = 'students.swimacademy-app.com';
 
 // رقم واتساب الأكاديمية بالصيغة الدولية بدون + وبدون مسافات (غيّره لرقمكم الحقيقي)
-const WHATSAPP_NUMBER = '201000000000';
+let WHATSAPP_NUMBER = '';   // بيتحمّل من قاعدة البيانات (step39)
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'swim-auth' } });   // نفس المفتاح في المواقع التلاتة: دخول واحد يفتح كل حاجة
 
@@ -1000,4 +1000,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         grid.append(a);
     });
     box.append(grid);
+});
+
+// بيانات الأكاديمية من القاعدة (step39). textContent بس، واللينكات https فقط.
+db.from('academy_info').select('*').eq('id', 1).single().then(({ data }) => {
+    if (!data) return;
+    WHATSAPP_NUMBER = data.whatsapp;
+    document.querySelectorAll('[data-info]').forEach(el => { el.textContent = data[el.dataset.info] || ''; });
+    document.querySelectorAll('[data-info-link]').forEach(a => {
+        const k = a.dataset.infoLink;
+        const url = k === 'whatsapp' ? (data.whatsapp ? 'https://wa.me/' + data.whatsapp : '') : data[k];
+        if (url && url.startsWith('https://')) a.href = url; else a.classList.add('hidden');
+    });
 });
