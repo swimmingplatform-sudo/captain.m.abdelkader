@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ولي الأمر | أكاديمية السباحة</title>
+    
+    <!-- سكريبت Tailwind -->
+    <script src="theme.js"></script>
+    
+    <!-- الخطوط والأيقونات -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    
+    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="tailwind.css">
+</head>
+<body class="bg-slate-900 text-white transition-colors duration-500">
+
+    <!-- شريط التنقل -->
+    <div id="site-nav"></div>
+
+    <section class="min-h-screen pt-32 pb-20 bg-slate-900">
+  <div class="max-w-md w-full mx-auto px-4">
+    <h1 class="text-3xl font-black text-white mb-4 text-center">متابعة ولي الأمر</h1>
+    <p id="gMsg" class="text-center text-sky-400 mb-4"></p>
+    <div id="gOut">
+      <form id="gLogin" class="bg-slate-800 rounded-3xl shadow-2xl p-8 border border-slate-700 mb-4">
+        <h2 class="font-bold mb-4">دخول</h2>
+        <input id="lPhone" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 mb-4 text-white" type="tel" dir="ltr" placeholder="رقم موبايلك" required>
+        <input id="lPass" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 mb-4 text-white" type="password" placeholder="كلمة السر" required>
+        <div id="gCaptcha" class="mb-4"></div>
+        <button class="btn-coral w-full py-3" type="submit">دخول</button>
+      </form>
+      <details class="bg-slate-800 rounded-3xl shadow-2xl p-8 border border-slate-700 mb-4">
+        <summary class="font-bold text-sky-400" style="cursor:pointer">أول مرة أو نسيت كلمة السر</summary>
+        <ol class="text-sm text-slate-300 my-4" style="list-style:decimal;padding-inline-start:1.25rem">
+          <li>افتح <a class="text-sky-400" href="https://t.me/captain_abdelkader_bot" target="_blank" rel="noopener">البوت</a> وشارك رقمك.</li>
+          <li>أكّد إنك ولي الأمر، واستنى موافقة الإدارة.</li>
+          <li>دوس «🔑 كلمة سر الموقع» وهات الكود.</li>
+        </ol>
+        <form id="gSet">
+          <input id="sPhone" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 mb-4 text-white" type="tel" dir="ltr" placeholder="رقم موبايلك" required>
+          <input id="sChild" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 mb-4 text-white" type="tel" dir="ltr" placeholder="رقم موبايل ابنك المسجّل" required>
+          <input id="sCode" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 mb-4 text-white" type="text" dir="ltr" inputmode="numeric" maxlength="6" placeholder="الكود" required>
+          <input id="sPass" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 mb-4 text-white" type="password" minlength="8" placeholder="كلمة سر جديدة (8 على الأقل)" required>
+          <button class="btn-coral w-full py-3" type="submit">حفظ</button>
+        </form>
+      </details>
+    </div>
+    <div id="gIn" class="hidden">
+      <div id="gKids"></div>
+      <button id="gExit" class="w-full py-3 rounded-xl border border-slate-600" type="button">خروج</button>
+    </div>
+  </div>
+</section>
+
+    <!-- الفوتر -->
+    <div id="site-footer"></div>
+
+    <!-- مكتبة Supabase والسكريبت -->
+    <script src="layout.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <script src="script.js"></script>
+<script src="guardian.js"></script>
+</body>
+</html>
