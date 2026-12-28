@@ -296,6 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (phone && phone === parentPhone) add('parentPhone', 'رقم ولي الأمر هو نفس رقم الطالب. لازم يكون رقم مختلف.');
 
         if (password.length < 8) add('password', 'كلمة السر لازم تكون 8 حروف على الأقل.');
+        else if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) add('password', 'كلمة السر لازم يكون فيها حرف كبير وحرف صغير ورقم ورمز.');
         if (!confirmInput.value) add('confirmPassword', 'أعد كتابة كلمة السر.');
         else if (password !== confirmInput.value) add('confirmPassword', 'كلمتا السر غير متطابقتين.');
 
@@ -936,6 +937,7 @@ async function studentForcePasswordIfNeeded() {
             e.preventDefault();
             err.classList.add('hidden');
             if (f1.input.value.length < 8) return fail('كلمة السر لازم تكون 8 حروف على الأقل.');
+        if (!/[a-z]/.test(f1.input.value) || !/[A-Z]/.test(f1.input.value) || !/[0-9]/.test(f1.input.value) || !/[^A-Za-z0-9]/.test(f1.input.value)) return fail('كلمة السر لازم يكون فيها حرف كبير وحرف صغير ورقم ورمز.');
             if (f1.input.value !== f2.input.value) return fail('الكلمتين مش متطابقتين.');
             go.disabled = true;
             const { error } = await db.auth.updateUser({ password: f1.input.value });
@@ -1049,3 +1051,62 @@ async function initTelegramLink() {
     paint();
     setInterval(() => { if (!document.hidden) paint(); }, 8 * 60 * 1000);   // اللينك صالح 10 دقايق
 }
+
+// نموذج "تواصل معنا": كان بيعيد تحميل الصفحة ومبيبعتش حاجة. دلوقتي بيفتح واتساب الأكاديمية بالرسالة جاهزة.
+(() => {
+    const form = document.getElementById('contactForm');
+    if (!form) return;
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!WHATSAPP_NUMBER) return alert('الإرسال غير متاح دلوقتي، كلّمنا على التليفون.');
+        const [name, email, subject, message] = [...form.querySelectorAll('input, textarea')].map(el => el.value.trim());
+        const text = `رسالة من الموقع\nالاسم: ${name}\nالإيميل: ${email}\nالموضوع: ${subject}\n\n${message}`;
+        window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+})();
+
+// عين إظهار كلمة السر لأي خانة بتظهر بعد تحميل الصفحة كمان
+(() => {
+    const add = () => document.querySelectorAll('input[type="password"]').forEach(input => {
+        if (input.dataset.eye || input.parentElement.querySelector(':scope > button[aria-label*="كلمة السر"]')) return;
+        input.dataset.eye = '1';
+        const wrap = document.createElement('div');
+        wrap.style.position = 'relative';
+        input.before(wrap);
+        wrap.append(input);
+        if (input.classList.contains('mb-4')) { input.classList.remove('mb-4'); wrap.style.marginBottom = '1rem'; }
+        input.style.paddingLeft = '3rem';
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: '👁' });
+        b.setAttribute('aria-label', 'إظهار أو إخفاء كلمة السر');
+        b.style.cssText = 'position:absolute;left:0;top:0;bottom:0;padding:0 .9rem;';
+        b.onclick = () => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; b.textContent = show ? '🙈' : '👁'; };
+        wrap.append(b);
+    });
+    const start = () => { add(); new MutationObserver(add).observe(document.body, { childList: true, subtree: true }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start)); else start();
+})();
+
+// قايمة شروط كلمة السر الجديدة، بتتعلّم وإنت بتكتب
+(() => {
+    const RULES = [['حرف كبير (A-Z)', /[A-Z]/], ['حرف صغير (a-z)', /[a-z]/], ['رقم', /[0-9]/], ['رمز زي @ # !', /[^A-Za-z0-9]/]];
+    const add = () => document.querySelectorAll('input[autocomplete="new-password"], #sPass').forEach(input => {
+        const scope = input.closest('form') || document.body;
+        if (input.id === 'confirmPassword' || scope.querySelector('[data-pwlist]')) return;
+        const min = input.minLength > 0 ? input.minLength : 8;
+        const list = document.createElement('ul');
+        list.dataset.pwlist = '1';
+        list.style.cssText = 'font-size:.8rem;margin:.4rem 0 .8rem;line-height:1.7';
+        const items = [[`${min} حروف على الأقل`, { test: v => v.length >= min }], ...RULES];
+        const paint = () => list.replaceChildren(...items.map(([t, r]) => {
+            const li = document.createElement('li'), ok = r.test(input.value);
+            li.textContent = (ok ? '✅ ' : '▫️ ') + t;
+            li.style.color = ok ? '#4ade80' : '#94a3b8';
+            return li;
+        }));
+        input.addEventListener('input', paint);
+        paint();
+        (input.parentElement.querySelector(':scope > button') ? input.parentElement : input).after(list);
+    });
+    const start = () => { add(); new MutationObserver(add).observe(document.body, { childList: true, subtree: true }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 50)); else setTimeout(start, 50);
+})();
