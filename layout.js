@@ -22,7 +22,7 @@
         </div>
         <div class="flex items-center gap-3">
           ${onProfile
-            ? '<button onclick="logout()" class="btn-ghost px-5 py-2 text-red-300 border-red-400/60">تسجيل خروج</button>'
+            ? '<button data-logout class="btn-ghost px-5 py-2 text-red-300 border-red-400/60">تسجيل خروج</button>'
             : onLogin ? '<a href="register.html" class="btn-ghost px-5 py-2">تسجيل</a>'
             : '<a href="login.html" id="login-btn" class="btn-ghost px-5 py-2">دخول</a><a href="profile.html" id="profile-btn" class="hidden btn-ghost px-5 py-2">ملفي الشخصي</a>'}
         </div>
@@ -44,3 +44,5 @@
         document.querySelectorAll('.reveal').forEach(el => io.observe(el));
     } else document.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
 })();
+
+document.addEventListener('click', e => { if (e.target.closest('[data-logout]')) logout(); });
