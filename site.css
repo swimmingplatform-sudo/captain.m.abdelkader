@@ -40,3 +40,5 @@ h1, h2, h3 { font-family: 'Reem Kufi', 'Cairo', sans-serif; letter-spacing: 0; }
   @keyframes stroke { 50% { transform: rotate(-26deg); } }
 }
 @media (prefers-reduced-motion: reduce) { .js .reveal { opacity: 1; transform: none; } }
+
+#captchaBox { width: 100%; max-width: 320px; }

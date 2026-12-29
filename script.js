@@ -21,20 +21,41 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { st
 const TURNSTILE_SITE_KEY = '0x4AAAAAAGzxig4APOxq5cPK';
 const CAPTCHA_ON = !!TURNSTILE_SITE_KEY;
 let captchaWidget = null;
+
 function initCaptcha(id) {
     const box = document.getElementById(id);
     if (!box || !CAPTCHA_ON) return;
     const render = () => {
         if (!window.turnstile || captchaWidget !== null) return;
         captchaWidget = window.turnstile.render(box, {
-            sitekey: TURNSTILE_SITE_KEY, theme: 'dark', language: 'ar',
-            size: window.innerWidth < 400 ? 'compact' : 'flexible',
+            sitekey: TURNSTILE_SITE_KEY, theme: 'dark', language: 'ar', size: 'flexible',
+            callback: () => {},
+            'expired-callback': () => {},
+            'error-callback': () => {},
         });
     };
-    if (window.turnstile) render(); else window.addEventListener('load', render);
+    if (window.turnstile) { render(); return; }
+    window.addEventListener('load', render);
+    const t = setInterval(() => { if (window.turnstile) { clearInterval(t); render(); } }, 300);
+    setTimeout(() => clearInterval(t), 20000);
 }
-const captchaTokenOrNull = () => (CAPTCHA_ON && captchaWidget !== null && window.turnstile) ? (window.turnstile.getResponse(captchaWidget) || null) : null;
-const resetCaptcha = () => { if (captchaWidget !== null && window.turnstile) window.turnstile.reset(captchaWidget); };   // التوكن بيتستخدم مرة واحدة
+
+const captchaToken = () => (CAPTCHA_ON && captchaWidget !== null && window.turnstile)
+    ? (window.turnstile.getResponse(captchaWidget) || null) : null;
+
+async function waitForCaptchaToken(ms = 15000) {
+    if (!CAPTCHA_ON) return null;
+    for (let w = 0; w <= ms; w += 200) {
+        const t = captchaToken();
+        if (t) return t;
+        await new Promise(r => setTimeout(r, 200));
+    }
+    return null;
+}
+
+const resetCaptcha = () => {
+    if (captchaWidget !== null && window.turnstile) window.turnstile.reset(captchaWidget);
+};
 const isCaptchaError = e => /captcha/i.test((e && (e.message || e.code)) || '');
 const CAPTCHA_MSG = 'فشل التحقق الأمني. حدّث الصفحة وحاول تاني.';
 
@@ -310,8 +331,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!$('privacyAgree').checked) { showBanner('لازم توافق على سياسة الخصوصية الأول.'); $('privacyAgree').focus(); return; }
 
-        const captchaToken = captchaTokenOrNull();
-        if (CAPTCHA_ON && !captchaToken) { showBanner('أكمل التحقق الأمني الأول.'); return; }
+        const captchaToken = await waitForCaptchaToken();
+        if (CAPTCHA_ON && !captchaToken) { showBanner('التحقق الأمني لسه بيحمّل. استنى ثانيتين وجرب تاني.'); return; }
 
         submitBtn.disabled = true;
         const { data, error } = await db.auth.signUp({
@@ -371,8 +392,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!isEmail && !PHONE_REGEX.test(phone)) return alert('اكتب رقم هاتف صحيح (أو البريد الإلكتروني للموظفين).');
 
-        const captchaToken = captchaTokenOrNull();
-        if (CAPTCHA_ON && !captchaToken) return alert('أكمل التحقق الأمني الأول.');
+        const captchaToken = await waitForCaptchaToken();
+        if (CAPTCHA_ON && !captchaToken) return alert('التحقق الأمني لسه بيحمّل. استنى ثانيتين وجرب تاني.');
 
         btn.disabled = true;
         const { error } = await db.auth.signInWithPassword({ email: isEmail ? raw.toLowerCase() : phoneToEmail(phone), password, options: { captchaToken } });
@@ -1011,6 +1032,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 db.from('academy_info').select('*').eq('id', 1).single().then(({ data }) => {
     if (!data) return;
     WHATSAPP_NUMBER = data.whatsapp;
+    ACADEMY_EMAIL = data.email;
     document.querySelectorAll('[data-info]').forEach(el => { el.textContent = data[el.dataset.info] || ''; });
     document.querySelectorAll('[data-info-link]').forEach(a => {
         const k = a.dataset.infoLink;
@@ -1052,16 +1074,19 @@ async function initTelegramLink() {
     setInterval(() => { if (!document.hidden) paint(); }, 8 * 60 * 1000);   // اللينك صالح 10 دقايق
 }
 
-// نموذج "تواصل معنا": كان بيعيد تحميل الصفحة ومبيبعتش حاجة. دلوقتي بيفتح واتساب الأكاديمية بالرسالة جاهزة.
+// نموذج "تواصل معنا": بيفتح Gmail (أو تطبيق البريد على الموبايل) بالرسالة جاهزة لإيميل الأكاديمية.
+let ACADEMY_EMAIL = '';
 (() => {
     const form = document.getElementById('contactForm');
     if (!form) return;
     form.addEventListener('submit', e => {
         e.preventDefault();
-        if (!WHATSAPP_NUMBER) return alert('الإرسال غير متاح دلوقتي، كلّمنا على التليفون.');
+        if (!ACADEMY_EMAIL) return alert('الإرسال غير متاح دلوقتي، كلّمنا على التليفون.');
         const [name, email, subject, message] = [...form.querySelectorAll('input, textarea')].map(el => el.value.trim());
-        const text = `رسالة من الموقع\nالاسم: ${name}\nالإيميل: ${email}\nالموضوع: ${subject}\n\n${message}`;
-        window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        const to = encodeURIComponent(ACADEMY_EMAIL), su = encodeURIComponent(subject);
+        const body = encodeURIComponent(`الاسم: ${name}\nالإيميل: ${email}\n\n${message}`);
+        if (/Android|iPhone|iPad/i.test(navigator.userAgent)) window.location.href = `mailto:${to}?subject=${su}&body=${body}`;
+        else window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${su}&body=${body}`, '_blank', 'noopener');
     });
 })();
 
