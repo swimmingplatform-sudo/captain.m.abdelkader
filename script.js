@@ -462,6 +462,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const mem = document.getElementById('profileMembership');
     if (mem) mem.textContent = '#' + student.membership_number;
     loadSubscriptionBox(session.user.id);
+    loadSessionHistory();
     initProfilePhoto(session.user.id);
     initQrCode(session.user.id);
     initTelegramLink();
@@ -1135,3 +1136,20 @@ let ACADEMY_EMAIL = '';
     const start = () => { add(); new MutationObserver(add).observe(document.body, { childList: true, subtree: true }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 50)); else setTimeout(start, 50);
 })();
+
+// سجل حصص الطالب: حضور / عذر / خصم، وامتى والسبب
+async function loadSessionHistory() {
+    const anchor = document.getElementById('subscriptionBox');
+    if (!anchor) return;
+    const { data, error } = await db.rpc('student_session_history');
+    if (error) return console.error('history error:', error);
+    const box = document.createElement('div');
+    box.className = 'bg-slate-800 border border-slate-700 rounded-2xl p-5 mt-4';
+    const line = (cls, text) => box.append(Object.assign(document.createElement('p'), { className: cls, textContent: text }));
+    line('font-bold text-sky-400 mb-2', 'سجل حصصي');
+    if (!data.length) line('text-sm text-slate-400', 'لسه مفيش حصص متسجلة.');
+    data.forEach(x => line('text-sm border-t border-slate-700 py-1', `${x.date.split('-').reverse().join('/')} • ${x.type}`
+        + (x.at ? ` • اتسجلت ${new Date(x.at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}` : '')
+        + (x.reason ? ` • السبب: ${x.reason}` : '')));
+    anchor.after(box);
+}
