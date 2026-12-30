@@ -30,8 +30,8 @@
 
     g('gLogin').addEventListener('submit', async e => {
         e.preventDefault();
-        const token = captchaTokenOrNull();
-        if (CAPTCHA_ON && !token) return say('أكمل التحقق الأمني الأول.');
+        const token = await waitForCaptchaToken();
+        if (CAPTCHA_ON && !token) return say('التحقق الأمني لسه بيحمّل. استنى ثانيتين وجرب تاني.');
         const { error } = await gdb.auth.signInWithPassword({
             email: `${normalizePhone(g('lPhone').value)}@guardians.swimacademy-app.com`, password: g('lPass').value,
             options: { captchaToken: token || undefined } });
