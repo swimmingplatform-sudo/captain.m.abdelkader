@@ -49,7 +49,17 @@
             const b = await error.context?.json?.().catch(() => null);
             return say(b?.error || 'تعذر التنفيذ.');
         }
-        e.target.reset(); say('اتحفظت. ادخل برقمك وكلمة السر.');
+        // تسجيل الدخول على طول بعد التسجيل
+        const phone = normalizePhone(g('sPhone').value), password = g('sPass').value;
+        const token = await waitForCaptchaToken();
+        const { error: inErr } = await gdb.auth.signInWithPassword({
+            email: `${phone}@guardians.swimacademy-app.com`, password, options: { captchaToken: token || undefined } });
+        resetCaptcha();
+        e.target.reset();
+        g('lPhone').value = phone;
+        say(inErr ? 'تم التسجيل بنجاح ✅ اكتب كلمة السر فوق وادخل.' : 'تم التسجيل بنجاح ✅');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (!inErr) show();
     });
 
     g('gExit').addEventListener('click', async () => { await gdb.auth.signOut({ scope: 'local' }); show(); });
